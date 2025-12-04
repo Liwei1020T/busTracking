@@ -1,0 +1,13 @@
+# Cloudflare Tunnel 配置文件
+# 将此文件放在 C:\Users\你的用户名\.cloudflared\config.yml
+
+# 隧道 UUID（运行 cloudflared tunnel list 获取）
+tunnel: YOUR_TUNNEL_UUID_HERE
+
+# 证书路径（登录后自动生成）
+credentials-file: C:\Users\tanli\.cloudflared\YOUR_TUNNEL_UUID_HERE.json
+
+# 入口规则
+ingress:
+  # 将所有流量转发到本地服务器
+  - service: http://localhost:8000

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bus Arrival Check-in</title>
+    <style>
+        /* ============================================
+           Mobile-First Responsive Design
+           ============================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .bus-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+
+        .bus-id {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .bus-label {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .message-area {
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        .message-area.hidden {
+            display: none;
+        }
+
+        .message-area.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message-area.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message-area.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+
+        .message-area.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .checkin-btn {
+            width: 100%;
+            padding: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .checkin-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .checkin-btn:active {
+            transform: translateY(0);
+        }
+
+        .checkin-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .count-display {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 10px;
+        }
+
+        .count-number {
+            font-size: 48px;
+            font-weight: bold;
+            color: #2e7d32;
+        }
+
+        .count-label {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .status-icon {
+            font-size: 60px;
+            margin-bottom: 10px;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-container {
+            background: #fff5f5;
+            border: 2px solid #fc8181;
+            border-radius: 15px;
+            padding: 30px;
+        }
+
+        .error-container h2 {
+            color: #c53030;
+            margin-bottom: 10px;
+        }
+
+        .gps-status {
+            font-size: 12px;
+            color: #888;
+            margin-top: 15px;
+        }
+
+        .footer {
+            margin-top: 20px;
+            font-size: 12px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="mainContainer">
+        <!-- Content will be loaded by JavaScript -->
+    </div>
+
+    <script>
+        // ============================================
+        // Configuration
+        // ============================================
+        
+        // API base URL - change this for production
+        const API_BASE = window.location.origin;
+        
+        // GPS options for high accuracy
+        const GPS_OPTIONS = {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0
+        };
+
+        // ============================================
+        // Device Token Management
+        // ============================================
+        
+        /**
+         * Get or create a device token for anonymous identification.
+         * 
+         * The device token is stored in localStorage and persists across
+         * browser sessions. It's used to prevent the same device from
+         * being counted multiple times for the same bus trip.
+         * 
+         * We use crypto.getRandomValues() for secure random generation.
+         */
+        function getDeviceToken() {
+            const STORAGE_KEY = 'bus_checkin_device_token';
+            
+            let token = localStorage.getItem(STORAGE_KEY);
+            
+            if (!token) {
+                // Generate a new UUID-like token using crypto API
+                const array = new Uint8Array(16);
+                crypto.getRandomValues(array);
+                
+                // Convert to hex string
+                token = Array.from(array)
+                    .map(b => b.toString(16).padStart(2, '0'))
+                    .join('');
+                
+                // Format as UUID-like: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+                token = `${token.slice(0,8)}-${token.slice(8,12)}-${token.slice(12,16)}-${token.slice(16,20)}-${token.slice(20)}`;
+                
+                localStorage.setItem(STORAGE_KEY, token);
+                console.log('Generated new device token:', token);
+            }
+            
+            return token;
+        }
+
+        // ============================================
+        // URL Parameter Parsing
+        // ============================================
+        
+        function getBusIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('bus_id');
+        }
+
+        // ============================================
+        // UI Rendering Functions
+        // ============================================
+        
+        function showError(message) {
+            document.getElementById('mainContainer').innerHTML = `
+                <div class="error-container">
+                    <div class="status-icon">❌</div>
+                    <h2>Error</h2>
+                    <p>${message}</p>
+                </div>
+                <div class="footer">
+                    <p>Please scan a valid bus QR code</p>
+                </div>
+            `;
+        }
+
+        function showCheckinPage(busId) {
+            document.getElementById('mainContainer').innerHTML = `
+                <div class="logo">🚌</div>
+                <h1>Bus Arrival Check-in</h1>
+                
+                <div class="bus-info">
+                    <div class="bus-id">${busId}</div>
+                    <div class="bus-label">Bus ID</div>
+                </div>
+                
+                <div id="messageArea" class="message-area hidden"></div>
+                
+                <button id="checkinBtn" class="checkin-btn" onclick="performCheckin('${busId}')">
+                    ✅ Check In Now
+                </button>
+                
+                <div id="countDisplay" class="count-display" style="display: none;">
+                    <div class="count-number" id="arrivalCount">0</div>
+                    <div class="count-label">People arrived on this trip</div>
+                </div>
+                
+                <div class="gps-status" id="gpsStatus">
+                    📍 GPS will be requested when you check in
+                </div>
+                
+                <div class="footer">
+                    <p>Scan this QR when the bus arrives at factory</p>
+                </div>
+            `;
+        }
+
+        function showMessage(type, message) {
+            const messageArea = document.getElementById('messageArea');
+            messageArea.className = `message-area ${type}`;
+            messageArea.innerHTML = message;
+            messageArea.classList.remove('hidden');
+        }
+
+        function setButtonState(loading, disabled) {
+            const btn = document.getElementById('checkinBtn');
+            if (loading) {
+                btn.innerHTML = '<span class="loading"></span> Getting Location...';
+                btn.disabled = true;
+            } else if (disabled) {
+                btn.disabled = true;
+            } else {
+                btn.innerHTML = '✅ Check In Now';
+                btn.disabled = false;
+            }
+        }
+
+        function showArrivalCount(count) {
+            const countDisplay = document.getElementById('countDisplay');
+            const arrivalCount = document.getElementById('arrivalCount');
+            arrivalCount.textContent = count;
+            countDisplay.style.display = 'block';
+        }
+
+        // ============================================
+        // Check-in Logic
+        // ============================================
+        
+        async function performCheckin(busId) {
+            const deviceToken = getDeviceToken();
+            
+            setButtonState(true, false);
+            document.getElementById('gpsStatus').textContent = '📍 Requesting GPS location...';
+            
+            try {
+                // Request GPS location
+                const position = await new Promise((resolve, reject) => {
+                    if (!navigator.geolocation) {
+                        reject(new Error('Geolocation is not supported by your browser'));
+                        return;
+                    }
+                    
+                    navigator.geolocation.getCurrentPosition(resolve, reject, GPS_OPTIONS);
+                });
+                
+                const { latitude, longitude, accuracy } = position.coords;
+                
+                document.getElementById('gpsStatus').textContent = 
+                    `📍 Location obtained (accuracy: ${accuracy.toFixed(0)}m)`;
+                
+                // Send check-in request to backend
+                const response = await fetch(`${API_BASE}/api/checkin`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        bus_id: busId,
+                        gps_lat: latitude,
+                        gps_lng: longitude,
+                        accuracy: accuracy,
+                        device_token: deviceToken,
+                        scan_type: 'arrival'
+                    })
+                });
+                
+                const result = await response.json();
+                
+                // Handle different response statuses
+                switch (result.status) {
+                    case 'success':
+                        showMessage('success', `
+                            <div class="status-icon">✅</div>
+                            <strong>Check-in Successful!</strong><br>
+                            ${result.message}
+                        `);
+                        if (result.arrival_count) {
+                            showArrivalCount(result.arrival_count);
+                        }
+                        setButtonState(false, true);
+                        document.getElementById('checkinBtn').textContent = '✓ Checked In';
+                        break;
+                        
+                    case 'duplicate':
+                        showMessage('warning', `
+                            <div class="status-icon">ℹ️</div>
+                            <strong>Already Checked In</strong><br>
+                            ${result.message}
+                        `);
+                        setButtonState(false, true);
+                        document.getElementById('checkinBtn').textContent = '✓ Already Counted';
+                        break;
+                        
+                    case 'out_of_factory':
+                        showMessage('error', `
+                            <div class="status-icon">📍</div>
+                            <strong>Location Error</strong><br>
+                            ${result.message}
+                        `);
+                        setButtonState(false, false);
+                        break;
+                        
+                    case 'invalid_time':
+                        showMessage('error', `
+                            <div class="status-icon">⏰</div>
+                            <strong>Wrong Time</strong><br>
+                            ${result.message}
+                        `);
+                        setButtonState(false, false);
+                        break;
+                        
+                    default:
+                        showMessage('error', `
+                            <div class="status-icon">❌</div>
+                            <strong>Error</strong><br>
+                            ${result.message || 'Unknown error occurred'}
+                        `);
+                        setButtonState(false, false);
+                }
+                
+            } catch (error) {
+                console.error('Check-in error:', error);
+                
+                if (error.code === 1) {
+                    // GeolocationPositionError.PERMISSION_DENIED
+                    showMessage('error', `
+                        <div class="status-icon">🚫</div>
+                        <strong>Location Permission Denied</strong><br>
+                        Please enable location access in your browser settings and try again.
+                    `);
+                } else if (error.code === 2) {
+                    // GeolocationPositionError.POSITION_UNAVAILABLE
+                    showMessage('error', `
+                        <div class="status-icon">📍</div>
+                        <strong>Location Unavailable</strong><br>
+                        Unable to determine your location. Please try again outdoors.
+                    `);
+                } else if (error.code === 3) {
+                    // GeolocationPositionError.TIMEOUT
+                    showMessage('error', `
+                        <div class="status-icon">⏱️</div>
+                        <strong>Location Timeout</strong><br>
+                        Getting your location took too long. Please try again.
+                    `);
+                } else {
+                    showMessage('error', `
+                        <div class="status-icon">❌</div>
+                        <strong>Error</strong><br>
+                        ${error.message || 'Failed to check in. Please try again.'}
+                    `);
+                }
+                
+                setButtonState(false, false);
+                document.getElementById('gpsStatus').textContent = '📍 GPS error - tap button to retry';
+            }
+        }
+
+        // ============================================
+        // Page Initialization
+        // ============================================
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const busId = getBusIdFromUrl();
+            
+            if (!busId) {
+                showError('No bus ID provided. Please scan a valid QR code.');
+                return;
+            }
+            
+            // Initialize device token
+            getDeviceToken();
+            
+            // Show the check-in page
+            showCheckinPage(busId);
+        });
+    </script>
+</body>
+</html>
