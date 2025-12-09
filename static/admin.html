@@ -1,0 +1,3379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Arrival Admin Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Chart.js plugins -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <!-- Chart export (optional, for future use) -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script> -->
+    <style>
+        /* Custom animations and effects */
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(6, 182, 212, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(6, 182, 212, 0.6); }
+        }
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; }
+        }
+        
+        .animate-slide-in { animation: slideIn 0.3s ease-out; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        
+        /* Glassmorphism effect */
+        .glass {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(6, 182, 212, 0.2);
+        }
+        
+        /* Light mode styles */
+        .light-mode {
+            --bg-primary: #f8fafc;
+            --bg-secondary: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+        }
+        
+        .light-mode body {
+            background: var(--bg-primary) !important;
+            color: var(--text-primary) !important;
+        }
+        
+        .light-mode #sidebar {
+            background: var(--bg-secondary) !important;
+            border-color: var(--border-color) !important;
+        }
+        
+        .light-mode #sidebar .text-slate-400 {
+            color: var(--text-secondary) !important;
+        }
+        
+        .light-mode header {
+            background: var(--bg-secondary) !important;
+            border-color: var(--border-color) !important;
+        }
+        
+        .light-mode .glass {
+            background: rgba(255, 255, 255, 0.9) !important;
+            border-color: var(--border-color) !important;
+        }
+        
+        .light-mode .bg-slate-700,
+        .light-mode .bg-slate-800 {
+            background-color: #f1f5f9 !important;
+        }
+        
+        .light-mode .text-slate-300,
+        .light-mode .text-slate-400 {
+            color: var(--text-secondary) !important;
+        }
+        
+        .light-mode .text-white {
+            color: var(--text-primary) !important;
+        }
+        
+        .light-mode input,
+        .light-mode select {
+            background-color: #ffffff !important;
+            color: var(--text-primary) !important;
+            border-color: var(--border-color) !important;
+        }
+        
+        .light-mode table th {
+            background-color: #f8fafc !important;
+            color: var(--text-secondary) !important;
+        }
+        
+        .light-mode table td {
+            color: var(--text-primary) !important;
+        }
+        
+        .light-mode .bg-slate-800 {
+            background-color: #ffffff !important;
+        }
+        
+        /* Gradient text */
+        .gradient-text {
+            background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #06b6d4;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        
+        /* Light mode scrollbar */
+        .light-mode ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .light-mode ::-webkit-scrollbar-thumb {
+            background: #06b6d4;
+        }
+        .light-mode ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        
+        /* Sidebar transitions */
+        .sidebar-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        /* Table row hover */
+        .table-row-hover:hover {
+            background: rgba(6, 182, 212, 0.1);
+            transform: scale(1.01);
+            transition: all 0.2s;
+        }
+        
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 25%, rgba(6, 182, 212, 0.2) 50%, rgba(6, 182, 212, 0.1) 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s ease-in-out infinite;
+        }
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        /* Toast notification */
+        .toast-enter {
+            animation: slideInRight 0.3s ease-out;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* Confetti effect */
+        .confetti-piece {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #06b6d4;
+            animation: confetti 3s ease-out forwards;
+        }
+        
+        /* Chart containers */
+        .chart-container {
+            position: relative;
+            height: 350px;
+            width: 100%;
+        }
+        
+        .chart-container-large {
+            height: 400px;
+        }
+        
+        .chart-container-small {
+            height: 300px;
+        }
+        
+        /* Chart loading skeleton */
+        .chart-skeleton {
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 25%, rgba(6, 182, 212, 0.2) 50%, rgba(6, 182, 212, 0.1) 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s ease-in-out infinite;
+            border-radius: 12px;
+            height: 100%;
+        }
+        
+        /* Sparkline container */
+        .sparkline-container {
+            height: 40px;
+            width: 100%;
+        }
+        
+        /* Real-time counter animation */
+        @keyframes counter-pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .counter-pulse {
+            animation: counter-pulse 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen transition-colors duration-300">
+    <!-- Mobile Sidebar Overlay -->
+    <div id="mobileOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden hidden" onclick="toggleSidebar()"></div>
+    
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed left-0 top-0 h-full w-64 bg-slate-800 border-r border-cyan-500/20 z-50 sidebar-transition lg:translate-x-0 -translate-x-full">
+        <div class="p-6 border-b border-cyan-500/20">
+            <h1 class="text-2xl font-bold gradient-text flex items-center gap-2">
+                <i data-lucide="bus" class="w-6 h-6"></i>
+                Bus Tracker
+            </h1>
+            <p class="text-sm text-slate-400 mt-1">Admin Dashboard</p>
+        </div>
+        <nav class="p-4 space-y-2">
+            <a href="#dashboard" onclick="showSection('dashboard'); return false;" class="nav-item flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-500/10 cursor-pointer transition-all active" data-section="dashboard">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="#buses" onclick="showSection('buses'); return false;" class="nav-item flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-500/10 cursor-pointer transition-all" data-section="buses">
+                <i data-lucide="bus-front" class="w-5 h-5"></i>
+                <span>Bus Management</span>
+            </a>
+            <a href="#trips" onclick="showSection('trips'); return false;" class="nav-item flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-500/10 cursor-pointer transition-all" data-section="trips">
+                <i data-lucide="route" class="w-5 h-5"></i>
+                <span>Trip Management</span>
+            </a>
+            <a href="#qr" onclick="showSection('qr'); return false;" class="nav-item flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-500/10 cursor-pointer transition-all" data-section="qr">
+                <i data-lucide="qr-code" class="w-5 h-5"></i>
+                <span>QR Generator</span>
+            </a>
+            <a href="#records" onclick="showSection('records'); return false;" class="nav-item flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-500/10 cursor-pointer transition-all" data-section="records">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+                <span>Scan Records</span>
+            </a>
+        </nav>
+        <div class="absolute bottom-4 left-4 right-4 p-4 bg-slate-700/50 rounded-lg border border-cyan-500/20">
+            <div class="text-xs text-slate-400" id="configInfo">Loading config...</div>
+        </div>
+    </aside>
+    
+    <!-- Main Content Area -->
+    <div class="lg:ml-64">
+        <!-- Top Header Bar -->
+        <header class="bg-slate-800 border-b border-cyan-500/20 sticky top-0 z-30">
+            <div class="flex items-center justify-between p-4">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 hover:bg-cyan-500/10 rounded-lg">
+                        <i data-lucide="menu" class="w-6 h-6"></i>
+                    </button>
+                    <h2 class="text-xl font-semibold" id="pageTitle">Dashboard</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-700/50 rounded-lg border border-cyan-500/20">
+                        <i data-lucide="clock" class="w-4 h-4 text-cyan-400"></i>
+                        <span id="clock" class="text-sm font-mono">--:--:--</span>
+                    </div>
+                    <button onclick="toggleDarkMode()" id="themeToggle" class="p-2 hover:bg-cyan-500/10 rounded-lg" title="Toggle theme">
+                        <i data-lucide="moon" id="themeIcon" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Main Content -->
+        <main class="p-4 lg:p-6">
+            <!-- Dashboard Section -->
+            <section id="section-dashboard" class="section-content">
+                <!-- Statistics Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="glass rounded-xl p-6 border border-cyan-500/20 hover:border-cyan-500/40 transition-all animate-fade-in">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="p-3 bg-cyan-500/20 rounded-lg">
+                                <i data-lucide="bus-front" class="w-6 h-6 text-cyan-400"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold gradient-text mb-1" id="statTotalBuses">-</div>
+                        <div class="text-sm text-slate-400">Total Buses</div>
+                    </div>
+                    <div class="glass rounded-xl p-6 border border-purple-500/20 hover:border-purple-500/40 transition-all animate-fade-in" style="animation-delay: 0.1s">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="p-3 bg-purple-500/20 rounded-lg">
+                                <i data-lucide="route" class="w-6 h-6 text-purple-400"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold gradient-text mb-1" id="statActiveTrips">-</div>
+                        <div class="text-sm text-slate-400">Active Trips Today</div>
+                    </div>
+                    <div class="glass rounded-xl p-6 border border-cyan-500/20 hover:border-cyan-500/40 transition-all animate-fade-in" style="animation-delay: 0.2s">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="p-3 bg-cyan-500/20 rounded-lg">
+                                <i data-lucide="users" class="w-6 h-6 text-cyan-400"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold gradient-text mb-1" id="statTotalCheckins">-</div>
+                        <div class="text-sm text-slate-400">Total Check-ins Today</div>
+                    </div>
+                    <div class="glass rounded-xl p-6 border border-purple-500/20 hover:border-purple-500/40 transition-all animate-fade-in" style="animation-delay: 0.3s">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="p-3 bg-purple-500/20 rounded-lg">
+                                <i data-lucide="trending-up" class="w-6 h-6 text-purple-400"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold gradient-text mb-1" id="statSuccessRate">-</div>
+                        <div class="text-sm text-slate-400">Success Rate</div>
+                    </div>
+                </div>
+                
+                <!-- Analytics Overview Section -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-2xl font-bold gradient-text flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                            Analytics Overview
+                        </h3>
+                        <div class="flex items-center gap-2">
+                            <select id="chartDateRange" onchange="handleChartRangeChange()" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                                <option value="7">Last 7 Days</option>
+                                <option value="30">Last 30 Days</option>
+                                <option value="today">Today</option>
+                                <option value="custom">Custom Range</option>
+                            </select>
+                            <div id="customRangeInputs" class="hidden flex items-center gap-2">
+                                <input type="date" id="customStartDate" onchange="handleCustomRangeChange()" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                                <span class="text-slate-400 text-sm">to</span>
+                                <input type="date" id="customEndDate" onchange="handleCustomRangeChange()" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <button onclick="refreshAllCharts()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                Refresh
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Chart Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+                        <!-- Daily Check-in Trends -->
+                        <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-lg font-semibold flex items-center gap-2">
+                                    <i data-lucide="trending-up" class="w-5 h-5 text-cyan-400"></i>
+                                    Daily Check-in Trends
+                                </h4>
+                                <button onclick="exportChart('dailyTrendsChart')" class="p-2 hover:bg-cyan-500/10 rounded-lg" title="Export Chart">
+                                    <i data-lucide="download" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="dailyTrendsChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Bus Performance -->
+                        <div class="glass rounded-xl p-6 border border-purple-500/20">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-lg font-semibold flex items-center gap-2">
+                                    <i data-lucide="bar-chart-2" class="w-5 h-5 text-purple-400"></i>
+                                    Bus Performance
+                                </h4>
+                                <button onclick="exportChart('busPerformanceChart')" class="p-2 hover:bg-purple-500/10 rounded-lg" title="Export Chart">
+                                    <i data-lucide="download" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="busPerformanceChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+                        <!-- Check-in Status Distribution -->
+                        <div class="glass rounded-xl p-6 border border-green-500/20">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-lg font-semibold flex items-center gap-2">
+                                    <i data-lucide="pie-chart" class="w-5 h-5 text-green-400"></i>
+                                    Status Distribution
+                                </h4>
+                                <button onclick="exportChart('statusDistributionChart')" class="p-2 hover:bg-green-500/10 rounded-lg" title="Export Chart">
+                                    <i data-lucide="download" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="statusDistributionChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Hourly Check-in Heatmap -->
+                        <div class="glass rounded-xl p-6 border border-orange-500/20">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-lg font-semibold flex items-center gap-2">
+                                    <i data-lucide="activity" class="w-5 h-5 text-orange-400"></i>
+                                    Hourly Check-ins
+                                </h4>
+                                <button onclick="exportChart('hourlyHeatmapChart')" class="p-2 hover:bg-orange-500/10 rounded-lg" title="Export Chart">
+                                    <i data-lucide="download" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="hourlyHeatmapChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Advanced Analytics Section -->
+                <div class="mb-6">
+                    <button onclick="toggleAdvancedAnalytics()" class="w-full glass rounded-xl p-4 border border-cyan-500/20 mb-4 flex items-center justify-between hover:border-cyan-500/40 transition-all">
+                        <h3 class="text-xl font-semibold flex items-center gap-2">
+                            <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
+                            Advanced Analytics
+                        </h3>
+                        <i data-lucide="chevron-down" id="advancedAnalyticsIcon" class="w-5 h-5 transition-transform"></i>
+                    </button>
+                    
+                    <div id="advancedAnalyticsContent" class="hidden">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+                            <!-- Weekly Comparison -->
+                            <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h4 class="text-lg font-semibold flex items-center gap-2">
+                                        <i data-lucide="git-compare" class="w-5 h-5 text-cyan-400"></i>
+                                        Weekly Comparison
+                                    </h4>
+                                    <button onclick="exportChart('weeklyComparisonChart')" class="p-2 hover:bg-cyan-500/10 rounded-lg" title="Export Chart">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="weeklyComparisonChart"></canvas>
+                                </div>
+                            </div>
+                            
+                            <!-- Bus Utilization Over Time -->
+                            <div class="glass rounded-xl p-6 border border-purple-500/20">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h4 class="text-lg font-semibold flex items-center gap-2">
+                                        <i data-lucide="area-chart" class="w-5 h-5 text-purple-400"></i>
+                                        Bus Utilization
+                                    </h4>
+                                    <button onclick="exportChart('busUtilizationChart')" class="p-2 hover:bg-purple-500/10 rounded-lg" title="Export Chart">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="busUtilizationChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+                            <!-- GPS Accuracy Analysis -->
+                            <div class="glass rounded-xl p-6 border border-yellow-500/20">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h4 class="text-lg font-semibold flex items-center gap-2">
+                                        <i data-lucide="map-pin" class="w-5 h-5 text-yellow-400"></i>
+                                        GPS Accuracy Analysis
+                                    </h4>
+                                    <button onclick="exportChart('gpsAccuracyChart')" class="p-2 hover:bg-yellow-500/10 rounded-lg" title="Export Chart">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="gpsAccuracyChart"></canvas>
+                                </div>
+                            </div>
+                            
+                            <!-- Success Rate Trend -->
+                            <div class="glass rounded-xl p-6 border border-green-500/20">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h4 class="text-lg font-semibold flex items-center gap-2">
+                                        <i data-lucide="target" class="w-5 h-5 text-green-400"></i>
+                                        Success Rate Trend
+                                    </h4>
+                                    <button onclick="exportChart('successRateChart')" class="p-2 hover:bg-green-500/10 rounded-lg" title="Export Chart">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="successRateChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Live Monitor Section -->
+                <div class="mb-6">
+                    <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-semibold flex items-center gap-2">
+                                <i data-lucide="radio" class="w-5 h-5 text-cyan-400"></i>
+                                Live Monitor
+                            </h3>
+                            <div class="flex items-center gap-2 text-sm text-slate-400">
+                                <i data-lucide="circle" class="w-2 h-2 text-green-400 animate-pulse"></i>
+                                <span id="lastUpdateTime">Updating...</span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Real-time Check-in Counter -->
+                            <div class="bg-gradient-to-br from-cyan-500/20 to-purple-500/20 rounded-xl p-6 border border-cyan-500/30">
+                                <div class="text-sm text-slate-400 mb-2">Total Check-ins Today</div>
+                                <div id="liveCheckinCounter" class="text-5xl font-bold gradient-text counter-pulse">0</div>
+                                <div class="text-xs text-slate-500 mt-2">Updates every 30 seconds</div>
+                            </div>
+                            
+                            <!-- Live Activity Feed -->
+                            <div>
+                                <div class="text-sm text-slate-400 mb-2">Recent Activity (Last 50)</div>
+                                <div class="chart-container-small">
+                                    <canvas id="liveActivityChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Scan Records Card -->
+                <div class="glass rounded-xl p-6 border border-cyan-500/20 mb-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-semibold flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-5 h-5 text-cyan-400"></i>
+                            Scan Records
+                        </h3>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <input type="date" id="dateInput" onchange="loadSummary(); if(typeof updateAllCharts === 'function') updateAllCharts();" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                            <select id="busFilter" onchange="loadSummary()" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" style="min-width: 160px;">
+                                <option value="">All Buses</option>
+                            </select>
+                            <button onclick="loadSummary()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                Load Records
+                            </button>
+                            <button onclick="initDemoData()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="database" class="w-4 h-4"></i>
+                                Generate Demo Data
+                            </button>
+                            <button onclick="exportRaw()" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                Export CSV
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-cyan-500/20">
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Bus ID</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Trip Name</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Scan Time</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Status</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">GPS (Lat, Lng)</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Accuracy</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Device Token</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryBody" class="text-slate-300">
+                                <tr>
+                                    <td colspan="7" class="p-8 text-center text-slate-400">
+                                        Select a date and click "Load Records" to view scan data
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Bus Management Section -->
+            <section id="section-buses" class="section-content hidden">
+                <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-xl font-semibold flex items-center gap-2">
+                            <i data-lucide="bus-front" class="w-5 h-5 text-cyan-400"></i>
+                            Bus Management
+                        </h3>
+                        <div class="flex items-center gap-2">
+                            <button onclick="loadBuses()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                Refresh
+                            </button>
+                            <button onclick="showAddBusModal()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 animate-pulse-glow">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                Add Bus
+                            </button>
+                        </div>
+                    </div>
+                    <div id="busList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <div class="col-span-full p-8 text-center text-slate-400">
+                            Loading buses...
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Trip Management Section -->
+            <section id="section-trips" class="section-content hidden">
+                <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                    <div class="flex items-center justify-between mb-6 flex-wrap gap-4">
+                        <h3 class="text-xl font-semibold flex items-center gap-2">
+                            <i data-lucide="route" class="w-5 h-5 text-cyan-400"></i>
+                            Trip Management
+                        </h3>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button onclick="showAddTripModal()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                Add Trip
+                            </button>
+                            <button onclick="loadTrips()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-4 mb-6">
+                        <div class="flex-1 min-w-[200px]">
+                            <label class="block text-sm text-slate-400 mb-2">Filter by Date</label>
+                            <input type="date" id="tripDateFilter" onchange="loadTrips()" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                        </div>
+                        <div class="flex-1 min-w-[200px]">
+                            <label class="block text-sm text-slate-400 mb-2">Filter by Bus</label>
+                            <select id="tripBusFilter" onchange="loadTrips()" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                                <option value="">All Buses</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="showInactiveTrips" onchange="loadTrips()" class="w-4 h-4 rounded bg-slate-700 border-cyan-500/20">
+                                <span class="text-sm text-slate-400">Show Inactive</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-cyan-500/20">
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Bus</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Date</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Trip Name</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Arrival Window</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Status</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tripTableBody" class="text-slate-300">
+                                <tr>
+                                    <td colspan="6" class="p-8 text-center text-slate-400">
+                                        Loading trips...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- QR Code Generator Section -->
+            <section id="section-qr" class="section-content hidden">
+                <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                    <h3 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                        <i data-lucide="qr-code" class="w-5 h-5 text-cyan-400"></i>
+                        QR Code Generator
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm text-slate-400 mb-2">Server URL</label>
+                            <input type="text" id="baseUrl" placeholder="http://192.168.1.100:8000" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-slate-400 mb-2">Bus ID</label>
+                            <select id="busIdInput" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                                <option value="">Select a bus...</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <button onclick="generateSingleQR()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-6 py-2 rounded-lg font-medium transition-all flex items-center gap-2">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            Generate QR
+                        </button>
+                        <button onclick="generateMultipleQR()" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-2 rounded-lg font-medium transition-all flex items-center gap-2">
+                            <i data-lucide="layers" class="w-4 h-4"></i>
+                            Generate All
+                        </button>
+                    </div>
+                    <div id="qrResults" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                </div>
+            </section>
+            
+            <!-- Scan Records Section -->
+            <section id="section-records" class="section-content hidden">
+                <div class="glass rounded-xl p-6 border border-cyan-500/20">
+                    <div class="flex items-center justify-between mb-6 flex-wrap gap-4">
+                        <h3 class="text-xl font-semibold flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-5 h-5 text-cyan-400"></i>
+                            Scan Records
+                        </h3>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <input type="date" id="recordsDateInput" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                            <select id="recordsBusFilter" class="bg-slate-700 border border-cyan-500/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" style="min-width: 160px;">
+                                <option value="">All Buses</option>
+                            </select>
+                            <button onclick="loadRecordsSection()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                Load
+                            </button>
+                            <button onclick="exportRaw()" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                Export CSV
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-cyan-500/20">
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">ID</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Bus / Trip</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Scan Time</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Status</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">GPS Coordinates</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Accuracy</th>
+                                    <th class="text-left p-3 text-sm font-semibold text-slate-400">Device Token</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rawBody" class="text-slate-300">
+                                <tr>
+                                    <td colspan="7" class="p-8 text-center text-slate-400">
+                                        Select a date (and optionally a bus) then click "Load"
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Raw Records Card (shown when clicking trip) -->
+            <div id="rawRecordsCard" class="glass rounded-xl p-6 border border-cyan-500/20 mb-6 hidden">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-semibold flex items-center gap-2" id="rawRecordsTitle">
+                        <i data-lucide="file-text" class="w-5 h-5 text-cyan-400"></i>
+                        Raw Scan Records
+                    </h3>
+                    <button onclick="hideRawRecords()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition-all">
+                        Close
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b border-cyan-500/20">
+                                <th class="text-left p-3 text-sm font-semibold text-slate-400">ID</th>
+                                <th class="text-left p-3 text-sm font-semibold text-slate-400">Scan Time</th>
+                                <th class="text-left p-3 text-sm font-semibold text-slate-400">Status</th>
+                                <th class="text-left p-3 text-sm font-semibold text-slate-400">GPS (Lat, Lng)</th>
+                                <th class="text-left p-3 text-sm font-semibold text-slate-400">Accuracy</th>
+                                <th class="text-left p-3 text-sm font-semibold text-slate-400">Device Token</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rawBodyDetail" class="text-slate-300">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Modals -->
+    <!-- Add Bus Modal -->
+    <div id="addBusModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
+        <div class="glass rounded-xl p-6 max-w-md w-full border border-cyan-500/20 animate-fade-in">
+            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                <i data-lucide="plus" class="w-5 h-5 text-cyan-400"></i>
+                Add New Bus
+            </h3>
+            <form onsubmit="addBus(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Bus Code *</label>
+                    <input type="text" id="newBusCode" required pattern="[A-Za-z0-9_]+" placeholder="e.g., BUS_06" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Plate Number (optional)</label>
+                    <input type="text" id="newPlateNo" placeholder="e.g., WXY 1234" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="hideModal('addBusModal')" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Add Bus
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Edit Bus Modal -->
+    <div id="editBusModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
+        <div class="glass rounded-xl p-6 max-w-md w-full border border-cyan-500/20 animate-fade-in">
+            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                <i data-lucide="pencil" class="w-5 h-5 text-cyan-400"></i>
+                Edit Bus
+            </h3>
+            <form onsubmit="updateBus(event)" class="space-y-4">
+                <input type="hidden" id="editBusId">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Bus Code *</label>
+                    <input type="text" id="editBusCode" required pattern="[A-Za-z0-9_]+" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Plate Number (optional)</label>
+                    <input type="text" id="editPlateNo" placeholder="e.g., WXY 1234" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="editIsActive" class="w-4 h-4 rounded bg-slate-700 border-cyan-500/20">
+                        <span class="text-sm text-slate-400">Active</span>
+                    </label>
+                </div>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="deleteBus()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Delete
+                    </button>
+                    <button type="button" onclick="hideModal('editBusModal')" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Add Trip Modal -->
+    <div id="addTripModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
+        <div class="glass rounded-xl p-6 max-w-md w-full border border-cyan-500/20 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                <i data-lucide="plus" class="w-5 h-5 text-cyan-400"></i>
+                Add New Trip
+            </h3>
+            <form onsubmit="addTrip(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Bus *</label>
+                    <select id="newTripBusId" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                        <option value="">Select a bus...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Date *</label>
+                    <input type="date" id="newTripDate" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-2">Repeat *</label>
+                        <select id="newTripRecurrence" onchange="updateRecurrenceUI()" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                            <option value="single">Single Day</option>
+                            <option value="weekly">Weekly (whole week)</option>
+                            <option value="monthly">Monthly (weekdays only)</option>
+                        </select>
+                    </div>
+                    <div id="endDateWrapper" class="hidden">
+                        <label class="block text-sm text-slate-400 mb-2">End Date *</label>
+                        <input type="date" id="newTripEndDate" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                        <p class="text-xs text-slate-500 mt-1">Inclusive; trips will be created up to this date.</p>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Trip Name *</label>
+                    <input type="text" id="newTripName" required placeholder="e.g., Morning Shift" class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-2">Start Time *</label>
+                        <input type="time" id="newTripStartTime" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-2">End Time *</label>
+                        <input type="time" id="newTripEndTime" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                    </div>
+                </div>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="hideModal('addTripModal')" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Add Trip
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Edit Trip Modal -->
+    <div id="editTripModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
+        <div class="glass rounded-xl p-6 max-w-md w-full border border-cyan-500/20 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                <i data-lucide="pencil" class="w-5 h-5 text-cyan-400"></i>
+                Edit Trip
+            </h3>
+            <form onsubmit="updateTrip(event)" class="space-y-4">
+                <input type="hidden" id="editTripId">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Bus</label>
+                    <input type="text" id="editTripBusInfo" readonly class="w-full bg-slate-800 border border-cyan-500/20 rounded-lg px-4 py-2 opacity-60">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Date</label>
+                    <input type="text" id="editTripDate" readonly class="w-full bg-slate-800 border border-cyan-500/20 rounded-lg px-4 py-2 opacity-60">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">Trip Name *</label>
+                    <input type="text" id="editTripName" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-2">Start Time *</label>
+                        <input type="time" id="editTripStartTime" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-2">End Time *</label>
+                        <input type="time" id="editTripEndTime" required class="w-full bg-slate-700 border border-cyan-500/20 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="editTripIsActive" class="w-4 h-4 rounded bg-slate-700 border-cyan-500/20">
+                        <span class="text-sm text-slate-400">Active</span>
+                    </label>
+                </div>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="deleteTrip()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Delete
+                    </button>
+                    <button type="button" onclick="hideModal('editTripModal')" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg transition-all">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2"></div>
+    
+    <!-- Custom Confirm Modal -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[9999] flex items-center justify-center backdrop-blur-sm bg-black/50">
+        <div class="glass rounded-2xl p-6 border border-cyan-500/30 shadow-2xl max-w-md w-full mx-4 animate-fade-in">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="w-12 h-12 rounded-full bg-yellow-500/20 flex items-center justify-center flex-shrink-0">
+                    <i data-lucide="alert-triangle" class="w-6 h-6 text-yellow-400"></i>
+                </div>
+                <h3 class="text-xl font-bold gradient-text" id="confirmTitle">Confirm Action</h3>
+            </div>
+            <p class="text-slate-300 mb-6" id="confirmMessage">Are you sure you want to proceed?</p>
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeConfirmModal(false)" class="px-6 py-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition-all font-medium">
+                    Cancel
+                </button>
+                <button onclick="closeConfirmModal(true)" class="px-6 py-2.5 rounded-lg bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white transition-all font-medium shadow-lg shadow-cyan-500/25">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom Input Modal -->
+    <div id="inputModal" class="hidden fixed inset-0 z-[9999] flex items-center justify-center backdrop-blur-sm bg-black/50">
+        <div class="glass rounded-2xl p-6 border border-cyan-500/30 shadow-2xl max-w-md w-full mx-4 animate-fade-in">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+                    <i data-lucide="edit" class="w-6 h-6 text-blue-400"></i>
+                </div>
+                <h3 class="text-xl font-bold gradient-text" id="inputTitle">Enter Value</h3>
+            </div>
+            <p class="text-slate-300 mb-4" id="inputMessage">Please provide the requested information:</p>
+            <input type="text" id="inputField" class="w-full bg-slate-800 border border-cyan-500/20 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-cyan-500 mb-6" placeholder="Enter value...">
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeInputModal(null)" class="px-6 py-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition-all font-medium">
+                    Cancel
+                </button>
+                <button onclick="closeInputModal(true)" class="px-6 py-2.5 rounded-lg bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white transition-all font-medium shadow-lg shadow-cyan-500/25">
+                    Submit
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 z-[9999] flex items-center justify-center backdrop-blur-sm bg-black/50">
+        <div class="glass rounded-2xl p-8 border border-cyan-500/30 shadow-2xl animate-fade-in">
+            <div class="flex flex-col items-center gap-4">
+                <div class="w-16 h-16 border-4 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin"></div>
+                <p class="text-slate-300 font-medium" id="loadingMessage">Loading...</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- QR Code Library -->
+    <script src="./qrious.min.js"></script>
+    
+    <script>
+        // ============================================
+        // Configuration
+        // ============================================
+        // Version: 2.0 - Custom Modals Enabled
+        const API_BASE = window.location.origin;
+        
+        // Override native confirm/alert/prompt to prevent browser dialogs
+        window.originalConfirm = window.confirm;
+        window.originalAlert = window.alert;
+        window.originalPrompt = window.prompt;
+        
+        window.confirm = function(message) {
+            console.warn('Native confirm() called - this should use showConfirm() instead');
+            return false; // Prevent native dialog
+        };
+        
+        window.alert = function(message) {
+            console.warn('Native alert() called - this should use showToast() instead');
+            showToast(message, 'info');
+        };
+        
+        window.prompt = function(message, defaultValue) {
+            console.warn('Native prompt() called - this should use showInput() instead');
+            return null; // Prevent native dialog
+        };
+        
+        // ============================================
+        // UI Functions
+        // ============================================
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobileOverlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+        
+        function showSection(section) {
+            // Hide all sections
+            document.querySelectorAll('.section-content').forEach(s => s.classList.add('hidden'));
+            // Show selected section
+            document.getElementById(`section-${section}`).classList.remove('hidden');
+            // Update nav active state
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('bg-cyan-500/20', 'active');
+            });
+            document.querySelector(`[data-section="${section}"]`).classList.add('bg-cyan-500/20', 'active');
+            // Update page title
+            const titles = {
+                dashboard: 'Dashboard',
+                buses: 'Bus Management',
+                trips: 'Trip Management',
+                qr: 'QR Generator',
+                records: 'Scan Records'
+            };
+            document.getElementById('pageTitle').textContent = titles[section] || 'Dashboard';
+            // Close sidebar on mobile
+            if (window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+            // Refresh charts when dashboard is shown
+            if (section === 'dashboard' && typeof updateAllCharts === 'function') {
+                setTimeout(() => updateAllCharts(), 100);
+            }
+            if (section === 'records') {
+                loadRecordsSection();
+            }
+        }
+        
+        function hideModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+        
+        function showModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+            document.getElementById(modalId).classList.add('flex');
+        }
+        
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const icons = {
+                success: 'check-circle',
+                error: 'x-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+            const colors = {
+                success: { bg: 'bg-green-500/20', border: 'border-green-500/50', text: 'text-green-400', icon: 'text-green-400' },
+                error: { bg: 'bg-red-500/20', border: 'border-red-500/50', text: 'text-red-400', icon: 'text-red-400' },
+                warning: { bg: 'bg-yellow-500/20', border: 'border-yellow-500/50', text: 'text-yellow-400', icon: 'text-yellow-400' },
+                info: { bg: 'bg-blue-500/20', border: 'border-blue-500/50', text: 'text-blue-400', icon: 'text-blue-400' }
+            };
+            const style = colors[type] || colors.success;
+            toast.className = `glass ${style.bg} ${style.border} border text-white px-6 py-4 rounded-xl shadow-2xl animate-fade-in flex items-center gap-3 min-w-[300px] backdrop-blur-xl`;
+            toast.innerHTML = `
+                <div class="${style.icon} flex-shrink-0">
+                    <i data-lucide="${icons[type] || icons.success}" class="w-5 h-5"></i>
+                </div>
+                <span class="${style.text} font-medium flex-1">${message}</span>
+                <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                toast.style.transition = 'all 0.3s ease-out';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+        
+        // Custom Confirm Modal
+        let confirmResolve = null;
+        async function showConfirm(message, title = 'Confirm Action') {
+            return new Promise((resolve) => {
+                confirmResolve = resolve;
+                const modal = document.getElementById('confirmModal');
+                document.getElementById('confirmTitle').textContent = title;
+                document.getElementById('confirmMessage').textContent = message;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                lucide.createIcons();
+                
+                // Close on backdrop click
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        closeConfirmModal(false);
+                    }
+                };
+            });
+        }
+        
+        function closeConfirmModal(result) {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modal.onclick = null;
+            if (confirmResolve) {
+                confirmResolve(result);
+                confirmResolve = null;
+            }
+        }
+        
+        // Custom Input Modal
+        let inputResolve = null;
+        async function showInput(message, title = 'Enter Value', defaultValue = '') {
+            return new Promise((resolve) => {
+                inputResolve = resolve;
+                const modal = document.getElementById('inputModal');
+                document.getElementById('inputTitle').textContent = title;
+                document.getElementById('inputMessage').textContent = message;
+                const inputField = document.getElementById('inputField');
+                inputField.value = defaultValue;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                lucide.createIcons();
+                setTimeout(() => inputField.focus(), 100);
+                
+                // Keyboard handlers
+                inputField.onkeydown = (e) => {
+                    if (e.key === 'Enter') {
+                        closeInputModal(true);
+                    } else if (e.key === 'Escape') {
+                        closeInputModal(null);
+                    }
+                };
+                
+                // Close on backdrop click
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        closeInputModal(null);
+                    }
+                };
+            });
+        }
+        
+        function closeInputModal(submit) {
+            const modal = document.getElementById('inputModal');
+            const inputField = document.getElementById('inputField');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modal.onclick = null;
+            if (inputResolve) {
+                inputResolve(submit ? inputField.value : null);
+                inputResolve = null;
+                inputField.onkeydown = null;
+            }
+        }
+        
+        // Loading Overlay
+        function showLoading(message = 'Loading...') {
+            document.getElementById('loadingMessage').textContent = message;
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+        
+        function updateClock() {
+            const now = new Date();
+            const time = now.toLocaleTimeString();
+            document.getElementById('clock').textContent = time;
+        }
+        
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const isLight = html.classList.contains('light-mode');
+            
+            if (isLight) {
+                // Switch to dark mode
+                html.classList.remove('light-mode');
+                localStorage.setItem('theme', 'dark');
+                document.getElementById('themeIcon').setAttribute('data-lucide', 'moon');
+                showToast('Switched to dark mode', 'success');
+            } else {
+                // Switch to light mode
+                html.classList.add('light-mode');
+                localStorage.setItem('theme', 'light');
+                document.getElementById('themeIcon').setAttribute('data-lucide', 'sun');
+                showToast('Switched to light mode', 'success');
+            }
+            lucide.createIcons();
+        }
+        
+        function applyTheme() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            const html = document.documentElement;
+            
+            if (theme === 'light') {
+                html.classList.add('light-mode');
+                document.getElementById('themeIcon')?.setAttribute('data-lucide', 'sun');
+            } else {
+                html.classList.remove('light-mode');
+                document.getElementById('themeIcon')?.setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons();
+        }
+        
+        // Initialize Lucide icons
+        function initIcons() {
+            lucide.createIcons();
+        }
+        
+        // Update clock every second
+        setInterval(updateClock, 1000);
+        updateClock();
+        
+        // ============================================
+        // Initialization
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Apply theme first
+            applyTheme();
+            initIcons();
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('dateInput').value = today;
+            const recordsDateInput = document.getElementById('recordsDateInput');
+            if (recordsDateInput) {
+                recordsDateInput.value = today;
+            }
+            document.getElementById('baseUrl').value = window.location.origin;
+            loadConfig();
+            loadBuses();
+            restoreQrFromServer();
+            loadTrips();
+            loadSummary();
+            // Re-initialize icons periodically
+            setInterval(initIcons, 1000);
+        });
+        
+        // ============================================
+        // QR Code Generator Functions
+        // ============================================
+        async function generateSingleQR() {
+            const baseUrl = document.getElementById('baseUrl').value.trim();
+            const busId = document.getElementById('busIdInput').value.trim();
+            if (!ensureQRLibrary()) return;
+            if (!baseUrl) { showToast('Please enter a server URL', 'error'); return; }
+            if (!busId) { showToast('Please select a Bus ID', 'error'); return; }
+            const qrResults = document.getElementById('qrResults');
+            qrResults.innerHTML = '';
+            const entry = await createQRCard(baseUrl, busId, qrResults);
+            if (entry) saveQrState(baseUrl, [entry]);
+        }
+        
+        async function generateMultipleQR() {
+            const baseUrl = document.getElementById('baseUrl').value.trim();
+            if (!ensureQRLibrary()) return;
+            if (!baseUrl) { showToast('Please enter a server URL', 'error'); return; }
+            const qrResults = document.getElementById('qrResults');
+            qrResults.innerHTML = '';
+            let busIds = await loadActiveBusCodes();
+            if (busIds.length === 0) {
+                busIds = Array.from({ length: 5 }, (_, i) => `BUS_0${i + 1}`);
+                showToast('No active buses found, using BUS_01-BUS_05 fallback', 'warning');
+            }
+            const entries = [];
+            for (const busId of busIds) {
+                const entry = await createQRCard(baseUrl, busId, qrResults);
+                if (entry) entries.push(entry);
+            }
+            if (entries.length) saveQrState(baseUrl, entries);
+        }
+        
+        function sanitizeBaseUrl(url) {
+            return (url || '').replace(/\/+$/, '');
+        }
+        
+        function buildCheckinUrl(baseUrl, busId) {
+            const cleanBase = sanitizeBaseUrl(baseUrl || window.location.origin);
+            return `${cleanBase}/static/checkin.html?bus_id=${encodeURIComponent(busId)}`;
+        }
+        
+        function ensureQRLibrary() {
+            if (window.QRious && typeof QRious === 'function') return true;
+            showToast('QR library failed to load. Please refresh the page.', 'error');
+            return false;
+        }
+        
+        function generateQrDataUrl(value, size = 200) {
+            const qr = new QRious({
+                value, size, level: 'H',
+                background: '#ffffff',
+                foreground: '#333333'
+            });
+            return qr.toDataURL('image/png');
+        }
+        
+        async function createQRCard(baseUrl, busId, container) {
+            const url = buildCheckinUrl(baseUrl, busId);
+            let qrDataUrl = '';
+            try {
+                qrDataUrl = generateQrDataUrl(url, 200);
+            } catch (error) {
+                console.error('QR generation error:', error);
+                showToast(`Failed to generate QR for ${busId}`, 'error');
+                return null;
+            }
+            appendQrCard(busId, url, qrDataUrl, container);
+            return { busId, url, qrDataUrl };
+        }
+        
+        function appendQrCard(busId, url, qrDataUrl, container, fileUrl = null) {
+            const card = document.createElement('div');
+            card.className = 'glass rounded-xl p-4 border border-cyan-500/20 hover:border-cyan-500/40 transition-all';
+            const imgSrc = fileUrl || qrDataUrl;
+            card.innerHTML = `
+                <div class="text-center mb-3">
+                    <h4 class="font-semibold text-lg gradient-text mb-2">${busId}</h4>
+                    <div class="bg-white p-2 rounded-lg inline-block">
+                        <img src="${imgSrc}" alt="QR code for ${busId}" class="w-32 h-32">
+                    </div>
+                </div>
+                <div class="text-xs text-slate-400 mb-3 break-all bg-slate-800 p-2 rounded">${url}</div>
+                <div class="flex gap-2">
+                    <button onclick="downloadQR('${busId}', '${imgSrc}')" class="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-center gap-1">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Download
+                    </button>
+                    <button onclick="copyUrl('${url}')" class="flex-1 bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-center gap-1">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        Copy
+                    </button>
+                </div>
+            `;
+            container.appendChild(card);
+            initIcons();
+        }
+        
+        async function saveQrState(baseUrl, entries) {
+            try {
+                const existingRes = await fetch(`${API_BASE}/api/admin/qr-state`);
+                const existing = existingRes.ok ? await existingRes.json() : { base_url: null, entries: [] };
+                const merged = mergeEntries(existing.entries || [], entries);
+                const payload = {
+                    base_url: baseUrl || existing.base_url,
+                    entries: merged.map(e => ({
+                        bus_id: e.busId,
+                        url: e.url,
+                        qr_data_url: e.qrDataUrl
+                    }))
+                };
+                const res = await fetch(`${API_BASE}/api/admin/qr-state`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) showToast('Failed to save QR state to server', 'error');
+            } catch (e) {
+                console.warn('Failed to save QR state', e);
+                showToast('Save failed (server)', 'error');
+            }
+        }
+        
+        function mergeEntries(existingEntries, newEntries) {
+            const map = new Map();
+            existingEntries.forEach(e => {
+                map.set(e.bus_id || e.busId, {
+                    busId: e.bus_id || e.busId,
+                    url: e.url,
+                    qrDataUrl: e.qr_data_url || e.qrDataUrl
+                });
+            });
+            newEntries.forEach(e => { map.set(e.busId, e); });
+            return Array.from(map.values());
+        }
+        
+        async function restoreQrFromServer() {
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/qr-state`);
+                if (!res.ok) return;
+                const state = await res.json();
+                if (!state || !state.entries || !state.entries.length) return;
+                const baseInput = document.getElementById('baseUrl');
+                if (state.base_url) baseInput.value = state.base_url;
+                const qrResults = document.getElementById('qrResults');
+                qrResults.innerHTML = '';
+                state.entries.forEach(entry => {
+                    appendQrCard(entry.bus_id, entry.url, entry.qr_data_url, qrResults, entry.qr_file_url);
+                });
+                const busSelect = document.getElementById('busIdInput');
+                if (state.entries[0].bus_id && busSelect) {
+                    busSelect.value = state.entries[0].bus_id;
+                }
+            } catch (e) {
+                console.warn('Failed to load QR state from server', e);
+            }
+        }
+        
+        async function loadActiveBusCodes() {
+            try {
+                const response = await fetch(`${API_BASE}/api/buses?include_inactive=false`);
+                if (!response.ok) return [];
+                const buses = await response.json();
+                populateQrBusSelect(buses);
+                return buses.map(bus => bus.bus_code);
+            } catch (error) {
+                console.warn('Could not load buses for QR generation:', error);
+                return [];
+            }
+        }
+        
+        function downloadQR(busId, dataUrl) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                const labelHeight = 40;
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height + labelHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0);
+                ctx.fillStyle = '#333333';
+                ctx.font = 'bold 22px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(busId, canvas.width / 2, img.height + 28);
+                const link = document.createElement('a');
+                link.download = `QR_${busId}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast(`Downloaded QR code for ${busId}`, 'success');
+            };
+            img.onerror = () => showToast('Failed to prepare QR for download', 'error');
+            img.src = dataUrl;
+        }
+        
+        function populateQrBusSelect(buses) {
+            const busSelect = document.getElementById('busIdInput');
+            if (!busSelect) return;
+            const activeBuses = buses.filter(b => b.is_active);
+            const current = busSelect.value;
+            busSelect.innerHTML = '<option value="">Select a bus...</option>';
+            activeBuses.forEach(bus => {
+                const opt = document.createElement('option');
+                opt.value = bus.bus_code;
+                opt.textContent = bus.bus_code + (bus.plate_no ? ` (${bus.plate_no})` : '');
+                busSelect.appendChild(opt);
+            });
+            if (current && activeBuses.some(b => b.bus_code === current)) {
+                busSelect.value = current;
+            }
+        }
+        
+        function copyUrl(url) {
+            navigator.clipboard.writeText(url).then(() => {
+                showToast('URL copied to clipboard!', 'success');
+            }).catch(() => {
+                const textarea = document.createElement('textarea');
+                textarea.value = url;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('URL copied to clipboard!', 'success');
+            });
+        }
+        
+        // ============================================
+        // Bus Management Functions
+        // ============================================
+        async function loadBuses() {
+            const busList = document.getElementById('busList');
+            busList.innerHTML = '<div class="col-span-full p-8 text-center text-slate-400">Loading buses...</div>';
+            try {
+                const response = await fetch(`${API_BASE}/api/buses?include_inactive=true`);
+                const buses = await response.json();
+                if (buses.length === 0) {
+                    busList.innerHTML = '<div class="col-span-full p-8 text-center text-slate-400">No buses found. Click "Add Bus" to create one.</div>';
+                    return;
+                }
+                let html = '';
+                buses.forEach(bus => {
+                    html += `
+                        <div class="glass rounded-xl p-4 border ${bus.is_active ? 'border-cyan-500/20 hover:border-cyan-500/40' : 'border-slate-600/20 opacity-60'} transition-all">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <h4 class="font-bold text-lg gradient-text">${bus.bus_code}</h4>
+                                    <p class="text-sm text-slate-400">${bus.plate_no || 'No plate'}</p>
+                                </div>
+                                <span class="px-2 py-1 rounded text-xs font-semibold ${bus.is_active ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">
+                                    ${bus.is_active ? 'Active' : 'Inactive'}
+                                </span>
+                            </div>
+                            <button onclick="showEditBusModal(${bus.id}, '${bus.bus_code}', '${(bus.plate_no || '').replace(/'/g, "\\'")}', ${bus.is_active})" class="w-full bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                                Edit
+                            </button>
+                        </div>
+                    `;
+                });
+                busList.innerHTML = html;
+                populateBusSelects();
+                populateScanBusFilter(buses);
+                populateQrBusSelect(buses);
+                initIcons();
+            } catch (error) {
+                console.error('Error loading buses:', error);
+                busList.innerHTML = '<div class="col-span-full p-8 text-center text-red-400">❌ Error loading buses</div>';
+            }
+        }
+        
+        function showAddBusModal() {
+            document.getElementById('newBusCode').value = '';
+            document.getElementById('newPlateNo').value = '';
+            showModal('addBusModal');
+        }
+
+        function populateScanBusFilter(buses) {
+            const selects = [document.getElementById('busFilter'), document.getElementById('recordsBusFilter')].filter(Boolean);
+            if (!selects.length) return;
+            selects.forEach(select => {
+                const current = select.value;
+                select.innerHTML = '<option value=\"\">All Buses</option>';
+                buses.forEach(bus => {
+                    const option = document.createElement('option');
+                    option.value = bus.bus_code;
+                    option.textContent = bus.is_active ? bus.bus_code : `${bus.bus_code} (inactive)`;
+                    select.appendChild(option);
+                });
+                if ([...select.options].some(opt => opt.value === current)) {
+                    select.value = current;
+                }
+            });
+        }
+        
+        function showEditBusModal(id, busCode, plateNo, isActive) {
+            document.getElementById('editBusId').value = id;
+            document.getElementById('editBusCode').value = busCode;
+            document.getElementById('editPlateNo').value = plateNo || '';
+            document.getElementById('editIsActive').checked = isActive;
+            showModal('editBusModal');
+        }
+        
+        async function addBus(event) {
+            event.preventDefault();
+            const busCode = document.getElementById('newBusCode').value.trim();
+            const plateNo = document.getElementById('newPlateNo').value.trim();
+            try {
+                const response = await fetch(`${API_BASE}/api/buses`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bus_code: busCode, plate_no: plateNo || null })
+                });
+                const result = await response.json();
+                if (response.ok) {
+                    showToast(`Bus ${busCode} added successfully!`, 'success');
+                    hideModal('addBusModal');
+                    loadBuses();
+                } else {
+                    showToast(result.detail || 'Failed to add bus', 'error');
+                }
+            } catch (error) {
+                console.error('Error adding bus:', error);
+                showToast('Error adding bus', 'error');
+            }
+        }
+        
+        async function updateBus(event) {
+            event.preventDefault();
+            const id = document.getElementById('editBusId').value;
+            const busCode = document.getElementById('editBusCode').value.trim();
+            const plateNo = document.getElementById('editPlateNo').value.trim();
+            const isActive = document.getElementById('editIsActive').checked;
+            try {
+                const response = await fetch(`${API_BASE}/api/buses/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bus_code: busCode, plate_no: plateNo || null, is_active: isActive })
+                });
+                const result = await response.json();
+                if (response.ok) {
+                    showToast(`Bus ${busCode} updated successfully!`, 'success');
+                    hideModal('editBusModal');
+                    loadBuses();
+                } else {
+                    showToast(result.detail || 'Failed to update bus', 'error');
+                }
+            } catch (error) {
+                console.error('Error updating bus:', error);
+                showToast('Error updating bus', 'error');
+            }
+        }
+        
+        async function deleteBus() {
+            const id = document.getElementById('editBusId').value;
+            const busCode = document.getElementById('editBusCode').value;
+            const confirmed = await showConfirm(`Are you sure you want to delete bus ${busCode}? This will also delete all related trips and records.`, 'Delete Bus');
+            if (!confirmed) return;
+            try {
+                const response = await fetch(`${API_BASE}/api/buses/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    showToast(`Bus ${busCode} deleted successfully!`, 'success');
+                    hideModal('editBusModal');
+                    loadBuses();
+                    loadTrips();
+                    loadSummary();
+                } else {
+                    const result = await response.json();
+                    showToast(result.detail || 'Failed to delete bus', 'error');
+                }
+            } catch (error) {
+                console.error('Error deleting bus:', error);
+                showToast('Error deleting bus', 'error');
+            }
+        }
+        
+        // ============================================
+        // Trip Management Functions
+        // ============================================
+        async function loadTrips() {
+            const tripTableBody = document.getElementById('tripTableBody');
+            tripTableBody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">Loading trips...</td></tr>';
+            const dateFilter = document.getElementById('tripDateFilter').value;
+            const busFilter = document.getElementById('tripBusFilter').value;
+            const showInactive = document.getElementById('showInactiveTrips').checked;
+            try {
+                let url = `${API_BASE}/api/bus-trips?include_inactive=${showInactive}`;
+                if (dateFilter) url += `&date=${dateFilter}`;
+                if (busFilter) url += `&bus_id=${busFilter}`;
+                const response = await fetch(url);
+                const trips = await response.json();
+                if (trips.length === 0) {
+                    tripTableBody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">No trips found. Click "Add Trip" to create one.</td></tr>';
+                    return;
+                }
+                let html = '';
+                trips.forEach(trip => {
+                    const statusBadge = trip.is_active 
+                        ? '<span class="px-2 py-1 rounded text-xs font-semibold bg-green-500/20 text-green-400">Active</span>' 
+                        : '<span class="px-2 py-1 rounded text-xs font-semibold bg-red-500/20 text-red-400">Inactive</span>';
+                    html += `
+                        <tr class="table-row-hover border-b border-cyan-500/10 ${trip.is_active ? '' : 'opacity-60'}">
+                            <td class="p-3"><strong>${trip.bus_code}</strong></td>
+                            <td class="p-3">${trip.date}</td>
+                            <td class="p-3">${trip.trip_name}</td>
+                            <td class="p-3">${trip.arrival_start_time} - ${trip.arrival_end_time}</td>
+                            <td class="p-3">${statusBadge}</td>
+                            <td class="p-3">
+                                <button onclick="showEditTripModal(${trip.id}, '${trip.bus_code}', '${trip.date}', '${trip.trip_name.replace(/'/g, "\\'")}', '${trip.arrival_start_time}', '${trip.arrival_end_time}', ${trip.is_active})" class="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 px-3 py-1 rounded text-sm transition-all">
+                                    Edit
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tripTableBody.innerHTML = html;
+            } catch (error) {
+                console.error('Error loading trips:', error);
+                tripTableBody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-red-400">❌ Error loading trips</td></tr>';
+            }
+        }
+        
+        async function populateBusSelects() {
+            try {
+                const response = await fetch(`${API_BASE}/api/buses?include_inactive=false`);
+                const buses = await response.json();
+                const filterSelect = document.getElementById('tripBusFilter');
+                const currentFilterValue = filterSelect.value;
+                filterSelect.innerHTML = '<option value="">All Buses</option>';
+                buses.forEach(bus => {
+                    filterSelect.innerHTML += `<option value="${bus.id}">${bus.bus_code}</option>`;
+                });
+                filterSelect.value = currentFilterValue;
+                const addSelect = document.getElementById('newTripBusId');
+                addSelect.innerHTML = '<option value="">Select a bus...</option>';
+                buses.forEach(bus => {
+                    addSelect.innerHTML += `<option value="${bus.id}">${bus.bus_code} ${bus.plate_no ? '(' + bus.plate_no + ')' : ''}</option>`;
+                });
+                populateScanBusFilter(buses);
+            } catch (error) {
+                console.error('Error loading buses for select:', error);
+            }
+        }
+        
+        function showAddTripModal() {
+            populateBusSelects();
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('newTripDate').value = today;
+            document.getElementById('newTripEndDate').value = today;
+            document.getElementById('newTripRecurrence').value = 'single';
+            updateRecurrenceUI();
+            document.getElementById('newTripBusId').value = '';
+            document.getElementById('newTripName').value = '';
+            document.getElementById('newTripStartTime').value = '06:00';
+            document.getElementById('newTripEndTime').value = '09:00';
+            showModal('addTripModal');
+        }
+        
+        function showEditTripModal(id, busCode, date, tripName, startTime, endTime, isActive) {
+            document.getElementById('editTripId').value = id;
+            document.getElementById('editTripBusInfo').value = busCode;
+            document.getElementById('editTripDate').value = date;
+            document.getElementById('editTripName').value = tripName;
+            document.getElementById('editTripStartTime').value = startTime;
+            document.getElementById('editTripEndTime').value = endTime;
+            document.getElementById('editTripIsActive').checked = isActive;
+            showModal('editTripModal');
+        }
+        
+        function updateRecurrenceUI() {
+            const recurrence = document.getElementById('newTripRecurrence').value;
+            const wrapper = document.getElementById('endDateWrapper');
+            wrapper.classList.toggle('hidden', recurrence === 'single');
+            const startVal = document.getElementById('newTripDate').value;
+            const endInput = document.getElementById('newTripEndDate');
+            if (recurrence === 'single') {
+                endInput.value = startVal;
+            } else if (!endInput.value && startVal) {
+                endInput.value = startVal;
+            }
+        }
+
+        function formatDateStr(dateObj) {
+            return dateObj.toISOString().split('T')[0];
+        }
+
+        function addMonthsClamped(dateObj, months, anchorDay) {
+            const y = dateObj.getFullYear();
+            const m = dateObj.getMonth() + months;
+            const lastDay = new Date(y, m + 1, 0).getDate();
+            return new Date(y, m, Math.min(anchorDay, lastDay));
+        }
+
+        function buildTripDates(startStr, endStr, recurrence) {
+            const dates = [];
+            const start = new Date(startStr);
+            const end = new Date(endStr || startStr);
+            if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
+                return [];
+            }
+            if (recurrence === 'single') {
+                return [formatDateStr(start)];
+            }
+            if (recurrence === 'weekly') {
+                for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                    dates.push(formatDateStr(new Date(d)));
+                }
+                return dates;
+            }
+            if (recurrence === 'monthly') {
+                for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                    const day = d.getDay();
+                    if (day !== 0 && day !== 6) {
+                        dates.push(formatDateStr(new Date(d)));
+                    }
+                }
+                return dates;
+            }
+            return [];
+        }
+
+        async function addTrip(event) {
+            event.preventDefault();
+            const busId = document.getElementById('newTripBusId').value;
+            const date = document.getElementById('newTripDate').value;
+            const endDate = document.getElementById('newTripEndDate').value;
+            const recurrence = document.getElementById('newTripRecurrence').value;
+            const tripName = document.getElementById('newTripName').value.trim();
+            const startTime = document.getElementById('newTripStartTime').value;
+            const endTime = document.getElementById('newTripEndTime').value;
+
+            if (!busId || !date || !tripName || !startTime || !endTime) {
+                showToast('Please fill in all required fields', 'error');
+                return;
+            }
+            if (recurrence !== 'single' && !endDate) {
+                showToast('Please select an end date for repeating trips', 'error');
+                return;
+            }
+
+            const targetDates = buildTripDates(date, endDate, recurrence);
+            if (!targetDates.length) {
+                showToast('Invalid date range', 'error');
+                return;
+            }
+
+            const addButton = event.submitter;
+            if (addButton) {
+                addButton.disabled = true;
+                addButton.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Adding...';
+                initIcons();
+            }
+
+            let successCount = 0;
+            const failures = [];
+
+            try {
+                for (const targetDate of targetDates) {
+                    try {
+                        const response = await fetch(`${API_BASE}/api/bus-trips`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                bus_id: parseInt(busId),
+                                date: targetDate,
+                                trip_name: tripName,
+                                arrival_start_time: startTime,
+                                arrival_end_time: endTime
+                            })
+                        });
+                        const result = await response.json();
+                        if (response.ok) {
+                            successCount += 1;
+                        } else {
+                            failures.push(result.detail || `Failed on ${targetDate}`);
+                        }
+                    } catch (err) {
+                        failures.push(`Error on ${targetDate}`);
+                    }
+                }
+
+                if (successCount > 0) {
+                    showToast(`Created ${successCount} trip(s)${failures.length ? `; ${failures.length} skipped` : ''}`, 'success');
+                    hideModal('addTripModal');
+                    loadTrips();
+                    loadSummary();
+                }
+                if (failures.length > 0 && successCount === 0) {
+                    showToast(failures[0], 'error');
+                } else if (failures.length > 0) {
+                    showToast(failures[0], 'warning');
+                }
+            } catch (error) {
+                console.error('Error adding trip:', error);
+                showToast('Error adding trip', 'error');
+            } finally {
+                if (addButton) {
+                    addButton.disabled = false;
+                    addButton.innerHTML = 'Add Trip';
+                    initIcons();
+                }
+            }
+        }
+        
+        async function updateTrip(event) {
+            event.preventDefault();
+            const id = document.getElementById('editTripId').value;
+            const tripName = document.getElementById('editTripName').value.trim();
+            const startTime = document.getElementById('editTripStartTime').value;
+            const endTime = document.getElementById('editTripEndTime').value;
+            const isActive = document.getElementById('editTripIsActive').checked;
+            try {
+                const response = await fetch(`${API_BASE}/api/bus-trips/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        trip_name: tripName,
+                        arrival_start_time: startTime,
+                        arrival_end_time: endTime,
+                        is_active: isActive
+                    })
+                });
+                const result = await response.json();
+                if (response.ok) {
+                    showToast(`Trip updated successfully!`, 'success');
+                    hideModal('editTripModal');
+                    loadTrips();
+                    loadSummary();
+                } else {
+                    showToast(result.detail || 'Failed to update trip', 'error');
+                }
+            } catch (error) {
+                console.error('Error updating trip:', error);
+                showToast('Error updating trip', 'error');
+            }
+        }
+        
+        async function deleteTrip() {
+            const id = document.getElementById('editTripId').value;
+            const tripName = document.getElementById('editTripName').value;
+            const confirmed = await showConfirm(`Are you sure you want to delete trip "${tripName}"? This will also delete all related scan records.`, 'Delete Trip');
+            if (!confirmed) return;
+            try {
+                const response = await fetch(`${API_BASE}/api/bus-trips/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    showToast(`Trip deleted successfully!`, 'success');
+                    hideModal('editTripModal');
+                    loadTrips();
+                    loadSummary();
+                } else {
+                    const result = await response.json();
+                    showToast(result.detail || 'Failed to delete trip', 'error');
+                }
+            } catch (error) {
+                console.error('Error deleting trip:', error);
+                showToast('Error deleting trip', 'error');
+            }
+        }
+        
+        // ============================================
+        // API Functions
+        // ============================================
+        async function loadConfig() {
+            try {
+                const response = await fetch(`${API_BASE}/api/admin/config`);
+                const config = await response.json();
+                document.getElementById('configInfo').innerHTML = `
+                    <div class="text-xs text-slate-400">
+                        <div><strong class="text-cyan-400">Geofence:</strong> ${config.factory_lat}, ${config.factory_lng}</div>
+                        <div><strong class="text-cyan-400">Radius:</strong> ${config.factory_radius_meters}m</div>
+                        <div><strong class="text-cyan-400">Timezone:</strong> ${config.timezone}</div>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('configInfo').innerHTML = '<div class="text-xs text-red-400">⚠️ Could not load configuration</div>';
+            }
+        }
+        
+        async function loadSummary() {
+            const date = document.getElementById('dateInput').value;
+            if (!date) { showToast('Please select a date', 'error'); return; }
+            const busId = document.getElementById('busFilter')?.value || '';
+            const summaryBody = document.getElementById('summaryBody');
+            summaryBody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">Loading records...</td></tr>';
+            try {
+                let url = `${API_BASE}/api/scan-records?date=${date}`;
+                if (busId) {
+                    url += `&bus_id=${encodeURIComponent(busId)}`;
+                }
+                const response = await fetch(url);
+                const data = await response.json();
+                if (!Array.isArray(data) || data.length === 0) {
+                    summaryBody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="p-8 text-center text-slate-400">
+                                <p>📭 No scan records found for this selection</p>
+                                <p class="text-xs mt-2">Try another date or choose "All Buses"</p>
+                            </td>
+                        </tr>
+                    `;
+                    updateStats(0, 0, 0, 0);
+                    // Update charts even with no data
+                    if (typeof updateAllCharts === 'function') {
+                        setTimeout(() => updateAllCharts(), 100);
+                    }
+                    return;
+                }
+                let html = '';
+                let successCount = 0;
+                const uniqueBuses = new Set();
+                const uniqueTrips = new Set();
+                data.forEach(record => {
+                    if (record.status === 'success') {
+                        successCount++;
+                    }
+                    if (record.bus_id) {
+                        uniqueBuses.add(record.bus_id);
+                    }
+                    if (record.bus_trip_id) {
+                        uniqueTrips.add(record.bus_trip_id);
+                    }
+                    
+                    const scanDate = new Date(record.scan_time);
+                    const scanTime = isNaN(scanDate.getTime())
+                        ? record.scan_time
+                        : scanDate.toLocaleString('en-US', { hour12: false });
+                    
+                    const hasGps = record.gps_lat !== null && record.gps_lat !== undefined &&
+                                   record.gps_lng !== null && record.gps_lng !== undefined;
+                    const gps = hasGps
+                        ? `${Number(record.gps_lat).toFixed(5)}, ${Number(record.gps_lng).toFixed(5)}`
+                        : '—';
+                    const accuracy = record.gps_accuracy !== null && record.gps_accuracy !== undefined
+                        ? `${Number(record.gps_accuracy).toFixed(1)}m`
+                        : '—';
+                    const deviceToken = record.device_token || '—';
+                    
+                    html += `
+                        <tr class="table-row-hover border-b border-cyan-500/10">
+                            <td class="p-3"><strong class="text-cyan-400">${record.bus_id || '-'}</strong></td>
+                            <td class="p-3">${record.trip_name || '-'}</td>
+                            <td class="p-3 whitespace-nowrap">${scanTime}</td>
+                            <td class="p-3">${getStatusBadge(record.status)}</td>
+                            <td class="p-3">${gps}</td>
+                            <td class="p-3">${accuracy}</td>
+                            <td class="p-3 font-mono text-xs">${deviceToken}</td>
+                        </tr>
+                    `;
+                });
+                summaryBody.innerHTML = html;
+                const successRate = data.length > 0 ? Math.round((successCount / data.length) * 100) : 0;
+                updateStats(uniqueTrips.size, successCount, uniqueBuses.size, successRate);
+                
+                // Update charts when summary loads
+                if (typeof updateAllCharts === 'function') {
+                    setTimeout(() => updateAllCharts(), 100);
+                }
+            } catch (error) {
+                console.error('Error loading scan records:', error);
+                summaryBody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-red-400">❌ Error loading records</td></tr>';
+                showToast('Failed to load scan records', 'error');
+            }
+        }
+
+        async function loadRecordsSection() {
+            const date = document.getElementById('recordsDateInput')?.value;
+            const busId = document.getElementById('recordsBusFilter')?.value || '';
+            const rawBody = document.getElementById('rawBody');
+            if (!rawBody) return;
+            if (!date) { showToast('Please select a date', 'error'); return; }
+            rawBody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">Loading records...</td></tr>';
+            try {
+                let url = `${API_BASE}/api/scan-records?date=${date}`;
+                if (busId) {
+                    url += `&bus_id=${encodeURIComponent(busId)}`;
+                }
+                const response = await fetch(url);
+                const data = await response.json();
+                if (!Array.isArray(data) || data.length === 0) {
+                    rawBody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="p-8 text-center text-slate-400">
+                                <p>📭 No scan records found for this selection</p>
+                                <p class="text-xs mt-2">Try another date or choose "All Buses"</p>
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                let html = '';
+                data.forEach(record => {
+                    const scanDate = new Date(record.scan_time);
+                    const scanTime = isNaN(scanDate.getTime())
+                        ? record.scan_time
+                        : scanDate.toLocaleString('en-US', { hour12: false });
+                    
+                    const hasGps = record.gps_lat !== null && record.gps_lat !== undefined &&
+                                   record.gps_lng !== null && record.gps_lng !== undefined;
+                    const gps = hasGps
+                        ? `${Number(record.gps_lat).toFixed(5)}, ${Number(record.gps_lng).toFixed(5)}`
+                        : '—';
+                    const accuracy = record.gps_accuracy !== null && record.gps_accuracy !== undefined
+                        ? `${Number(record.gps_accuracy).toFixed(1)}m`
+                        : '—';
+                    const deviceToken = record.device_token || '—';
+                    
+                    html += `
+                        <tr class="table-row-hover border-b border-cyan-500/10">
+                            <td class="p-3 font-mono text-xs">${record.id ?? '-'}</td>
+                            <td class="p-3">${record.bus_id || '-'}<div class="text-xs text-slate-400">${record.trip_name || ''}</div></td>
+                            <td class="p-3 whitespace-nowrap">${scanTime}</td>
+                            <td class="p-3">${getStatusBadge(record.status)}</td>
+                            <td class="p-3">${gps}</td>
+                            <td class="p-3">${accuracy}</td>
+                            <td class="p-3 font-mono text-xs">${deviceToken}</td>
+                        </tr>
+                    `;
+                });
+                
+                rawBody.innerHTML = html;
+                initIcons();
+            } catch (error) {
+                console.error('Error loading scan records:', error);
+                rawBody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-red-400">❌ Error loading records</td></tr>';
+                showToast('Failed to load scan records', 'error');
+            }
+        }
+        
+        async function loadRawRecords(busTripId, busId, tripName) {
+            const date = document.getElementById('dateInput').value;
+            const rawBody = document.getElementById('rawBodyDetail');
+            const rawCard = document.getElementById('rawRecordsCard');
+            rawCard.classList.remove('hidden');
+            document.getElementById('rawRecordsTitle').innerHTML = `
+                <i data-lucide="file-text" class="w-5 h-5 text-cyan-400"></i>
+                Raw Scan Records - ${busId} (${tripName})
+            `;
+            rawBody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">Loading records...</td></tr>';
+            rawCard.scrollIntoView({ behavior: 'smooth' });
+            try {
+                const response = await fetch(`${API_BASE}/api/scan-records?date=${date}&bus_trip_id=${busTripId}`);
+                const records = await response.json();
+                if (records.length === 0) {
+                    rawBody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">No scan records found for this trip</td></tr>';
+                    return;
+                }
+                let html = '';
+                records.forEach(record => {
+                    const statusBadge = getStatusBadge(record.status);
+                    html += `
+                        <tr class="border-b border-cyan-500/10">
+                            <td class="p-3">${record.id}</td>
+                            <td class="p-3">${record.scan_time}</td>
+                            <td class="p-3">${statusBadge}</td>
+                            <td class="p-3 text-xs">${record.gps_lat.toFixed(6)}, ${record.gps_lng.toFixed(6)}</td>
+                            <td class="p-3">${record.gps_accuracy ? record.gps_accuracy.toFixed(1) + 'm' : '-'}</td>
+                            <td class="p-3"><code class="text-xs bg-slate-800 px-2 py-1 rounded">${record.device_token || '-'}</code></td>
+                        </tr>
+                    `;
+                });
+                rawBody.innerHTML = html;
+                initIcons();
+            } catch (error) {
+                console.error('Error loading raw records:', error);
+                rawBody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-red-400">❌ Error loading records</td></tr>';
+            }
+        }
+        
+        function hideRawRecords() {
+            document.getElementById('rawRecordsCard').classList.add('hidden');
+        }
+        
+        function updateStats(trips, arrivals, buses, successRate) {
+            document.getElementById('statTotalBuses').textContent = buses || '-';
+            document.getElementById('statActiveTrips').textContent = trips || '-';
+            document.getElementById('statTotalCheckins').textContent = arrivals || '-';
+            document.getElementById('statSuccessRate').textContent = (successRate || 0) + '%';
+        }
+        
+        function getStatusBadge(status) {
+            const badges = {
+                'success': '<span class="px-2 py-1 rounded text-xs font-semibold bg-green-500/20 text-green-400">✓ Success</span>',
+                'duplicate': '<span class="px-2 py-1 rounded text-xs font-semibold bg-yellow-500/20 text-yellow-400">⚠ Duplicate</span>',
+                'out_of_factory': '<span class="px-2 py-1 rounded text-xs font-semibold bg-red-500/20 text-red-400">📍 Out of Factory</span>',
+                'invalid_time': '<span class="px-2 py-1 rounded text-xs font-semibold bg-blue-500/20 text-blue-400">⏰ Invalid Time</span>'
+            };
+            return badges[status] || `<span class="px-2 py-1 rounded text-xs">${status}</span>`;
+        }
+        
+        function exportSummary() {
+            const date = document.getElementById('dateInput').value;
+            if (!date) { showToast('Please select a date', 'error'); return; }
+            window.location.href = `${API_BASE}/api/export/summary?date=${date}`;
+            showToast('Downloading summary CSV...', 'success');
+        }
+        
+        function exportRaw() {
+            const recordsVisible = !document.getElementById('section-records')?.classList.contains('hidden');
+            const dateInput = recordsVisible ? document.getElementById('recordsDateInput') : document.getElementById('dateInput');
+            const busSelect = recordsVisible ? document.getElementById('recordsBusFilter') : document.getElementById('busFilter');
+            const date = dateInput?.value;
+            const busId = busSelect?.value || '';
+            if (!date) { showToast('Please select a date', 'error'); return; }
+            let url = `${API_BASE}/api/export/raw?date=${date}`;
+            if (busId) {
+                url += `&bus_id=${encodeURIComponent(busId)}`;
+            }
+            window.location.href = url;
+            showToast('Downloading raw records CSV...', 'success');
+        }
+        
+        async function initDemoData() {
+            const confirmed = await showConfirm('This will generate comprehensive demo data including buses, trips, and scan records for the past 30 days. This may take a few moments. Continue?', 'Initialize Demo Data');
+            if (!confirmed) {
+                return;
+            }
+            
+            // Find the button that was clicked
+            const buttons = document.querySelectorAll('button');
+            let targetButton = null;
+            buttons.forEach(btn => {
+                if (btn.getAttribute('onclick') === 'initDemoData()') {
+                    targetButton = btn;
+                }
+            });
+            
+            const originalText = targetButton?.innerHTML;
+            if (targetButton) {
+                targetButton.disabled = true;
+                targetButton.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Generating...';
+                lucide.createIcons();
+            }
+            
+            try {
+                showToast('Generating demo data... This may take a moment.', 'info');
+                const response = await fetch(`${API_BASE}/api/admin/init-demo-data`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    showToast(result.message || 'Demo data generated successfully!', 'success');
+                    
+                    // Reload all data
+                    setTimeout(() => {
+                        loadBuses();
+                        loadTrips();
+                        loadSummary();
+                        if (typeof updateAllCharts === 'function') {
+                            updateAllCharts();
+                        }
+                    }, 1000);
+                } else {
+                    showToast(result.message || 'Failed to generate demo data', 'error');
+                }
+            } catch (error) {
+                console.error('Error initializing demo data:', error);
+                showToast('Error: ' + error.message, 'error');
+            } finally {
+                if (targetButton) {
+                    targetButton.disabled = false;
+                    if (originalText) {
+                        targetButton.innerHTML = originalText;
+                        lucide.createIcons();
+                    }
+                }
+            }
+        }
+        
+        // ============================================
+        // Chart Configuration & Setup
+        // ============================================
+        
+        // Configure Chart.js defaults
+        Chart.defaults.color = '#e2e8f0';
+        Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.1)';
+        Chart.defaults.font.family = "'Inter', 'system-ui', sans-serif";
+        Chart.defaults.font.size = 12;
+        
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        usePointStyle: true,
+                        font: { size: 11 },
+                        color: '#e2e8f0'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    padding: 12,
+                    borderColor: 'rgba(6, 182, 212, 0.5)',
+                    borderWidth: 1,
+                    cornerRadius: 8,
+                    displayColors: true,
+                    titleFont: { size: 13, weight: 'bold' },
+                    bodyFont: { size: 12 },
+                    titleColor: '#ffffff',
+                    bodyColor: '#e2e8f0',
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.dataset.label}: ${context.parsed.y || context.parsed}`;
+                        }
+                    }
+                }
+            },
+            animation: {
+                duration: 800,
+                easing: 'easeInOutQuart'
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index'
+            },
+            scales: {
+                x: {
+                    grid: {
+                        color: 'rgba(148, 163, 184, 0.1)',
+                        borderDash: [5, 5]
+                    },
+                    ticks: {
+                        color: '#94a3b8'
+                    }
+                },
+                y: {
+                    grid: {
+                        color: 'rgba(148, 163, 184, 0.1)',
+                        borderDash: [5, 5]
+                    },
+                    ticks: {
+                        color: '#94a3b8'
+                    },
+                    beginAtZero: true
+                }
+            }
+        };
+        
+        // Chart instances
+        let chartInstances = {};
+        let chartUpdateInterval = null;
+
+        // ============================================
+        // Chart Range Helpers
+        // ============================================
+
+        function handleChartRangeChange() {
+            const rangeSelect = document.getElementById('chartDateRange');
+            const customBox = document.getElementById('customRangeInputs');
+            const isCustom = rangeSelect?.value === 'custom';
+            if (customBox) {
+                customBox.classList.toggle('hidden', !isCustom);
+                if (isCustom) {
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    const startInput = document.getElementById('customStartDate');
+                    const endInput = document.getElementById('customEndDate');
+                    if (startInput && !startInput.value) startInput.value = todayStr;
+                    if (endInput && !endInput.value) endInput.value = todayStr;
+                }
+            }
+            updateAllCharts();
+        }
+
+        function handleCustomRangeChange() {
+            if (document.getElementById('chartDateRange')?.value !== 'custom') return;
+            updateAllCharts();
+        }
+
+        function buildDateList(days, endDateStr) {
+            const endDate = endDateStr ? new Date(endDateStr) : new Date();
+            const dates = [];
+            for (let i = days - 1; i >= 0; i--) {
+                const d = new Date(endDate);
+                d.setDate(d.getDate() - i);
+                dates.push(d.toISOString().split('T')[0]);
+            }
+            return dates;
+        }
+
+        function getSelectedDates() {
+            const rangeSelect = document.getElementById('chartDateRange');
+            const value = rangeSelect?.value || '7';
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            if (value === 'today') {
+                return [todayStr];
+            }
+
+            if (value === 'custom') {
+                const start = document.getElementById('customStartDate')?.value;
+                const end = document.getElementById('customEndDate')?.value;
+                if (!start || !end) {
+                    showToast('Please select start and end dates', 'warning');
+                    return null;
+                }
+                const startDate = new Date(start);
+                const endDate = new Date(end);
+                if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+                    showToast('Invalid custom date range', 'error');
+                    return null;
+                }
+                if (endDate < startDate) {
+                    showToast('End date must be after start date', 'error');
+                    return null;
+                }
+                const dates = [];
+                for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                    dates.push(new Date(d).toISOString().split('T')[0]);
+                }
+                return dates;
+            }
+
+            const days = parseInt(value, 10);
+            const dayCount = !isNaN(days) ? days : 7;
+            return buildDateList(dayCount);
+        }
+        
+        // ============================================
+        // Chart Data Fetching Functions
+        // ============================================
+        
+        async function fetchChartData(dates) {
+            if (!dates || !dates.length) return { dates: [], checkins: [] };
+            const checkins = [];
+            for (const dateStr of dates) {
+                try {
+                    const response = await fetch(`${API_BASE}/api/stats?date=${dateStr}`);
+                    const data = await response.json();
+                    const total = data.reduce((sum, trip) => sum + trip.arrival_count, 0);
+                    checkins.push(total);
+                } catch (error) {
+                    checkins.push(0);
+                }
+            }
+            
+            return { dates, checkins };
+        }
+        
+        async function fetchBusPerformanceData(date) {
+            try {
+                const response = await fetch(`${API_BASE}/api/stats?date=${date}`);
+                const data = await response.json();
+                
+                const busMap = new Map();
+                data.forEach(trip => {
+                    const count = busMap.get(trip.bus_id) || 0;
+                    busMap.set(trip.bus_id, count + trip.arrival_count);
+                });
+                
+                const labels = Array.from(busMap.keys()).sort();
+                const values = labels.map(bus => busMap.get(bus));
+                
+                return { labels, values };
+            } catch (error) {
+                return { labels: [], values: [] };
+            }
+        }
+        
+        async function fetchStatusDistributionData(dates) {
+            if (!dates || !dates.length) return { labels: [], data: [0,0,0,0], colors: ['#10b981', '#fbbf24', '#ef4444', '#f97316'] };
+            const statusCounts = { success: 0, duplicate: 0, out_of_factory: 0, invalid_time: 0 };
+            
+            for (const dateStr of dates) {
+                try {
+                    const response = await fetch(`${API_BASE}/api/scan-records?date=${dateStr}`);
+                    const records = await response.json();
+                    records.forEach(record => {
+                        if (statusCounts.hasOwnProperty(record.status)) {
+                            statusCounts[record.status]++;
+                        }
+                    });
+                } catch (error) {
+                    console.warn('Error fetching status data:', error);
+                }
+            }
+            
+            return {
+                labels: ['Success', 'Duplicate', 'Out of Factory', 'Invalid Time'],
+                data: [
+                    statusCounts.success,
+                    statusCounts.duplicate,
+                    statusCounts.out_of_factory,
+                    statusCounts.invalid_time
+                ],
+                colors: ['#10b981', '#fbbf24', '#ef4444', '#f97316']
+            };
+        }
+        
+        async function fetchHourlyData(date) {
+            const hourlyCounts = new Array(24).fill(0);
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/scan-records?date=${date}`);
+                const records = await response.json();
+                
+                records.forEach(record => {
+                    if (record.status === 'success') {
+                        const hour = new Date(record.scan_time).getHours();
+                        hourlyCounts[hour]++;
+                    }
+                });
+            } catch (error) {
+                console.warn('Error fetching hourly data:', error);
+            }
+            
+            const labels = Array.from({ length: 24 }, (_, i) => `${i}:00`);
+            return { labels, data: hourlyCounts };
+        }
+        
+        // ============================================
+        // Chart Creation Functions
+        // ============================================
+        
+        async function createDailyTrendsChart() {
+            const ctx = document.getElementById('dailyTrendsChart');
+            if (!ctx) return;
+            
+            const dates = getSelectedDates();
+            if (!dates || !dates.length) return;
+            const { checkins } = await fetchChartData(dates);
+            
+            const dateLabels = dates.map(d => {
+                const date = new Date(d);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            
+            // Properly destroy existing chart
+            if (chartInstances.dailyTrends) {
+                chartInstances.dailyTrends.destroy();
+                chartInstances.dailyTrends = null;
+            }
+            
+            // Small delay to ensure canvas is cleared
+            await new Promise(resolve => setTimeout(resolve, 50));
+            
+            chartInstances.dailyTrends = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dateLabels,
+                    datasets: [{
+                        label: 'Check-ins',
+                        data: checkins,
+                        borderColor: '#06b6d4',
+                        backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        pointBackgroundColor: '#06b6d4',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointHoverBackgroundColor: '#8b5cf6',
+                        pointHoverBorderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    layout: {
+                        padding: { left: 15, right: 15, top: 10, bottom: 5 }
+                    },
+                    plugins: {
+                        ...chartOptions.plugins,
+                        legend: { display: false }
+                    },
+                    scales: {
+                        ...chartOptions.scales,
+                        x: {
+                            ...chartOptions.scales.x,
+                            offset: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function createBusPerformanceChart() {
+            const ctx = document.getElementById('busPerformanceChart');
+            if (!ctx) return;
+            
+            const selectedDates = getSelectedDates();
+            const dateFallback = document.getElementById('dateInput')?.value || new Date().toISOString().split('T')[0];
+            const targetDate = (selectedDates && selectedDates.length) ? selectedDates[selectedDates.length - 1] : dateFallback;
+            const { labels, values } = await fetchBusPerformanceData(targetDate);
+            
+            // Properly destroy existing chart
+            if (chartInstances.busPerformance) {
+                chartInstances.busPerformance.destroy();
+                chartInstances.busPerformance = null;
+            }
+            
+            // Small delay to ensure canvas is cleared
+            await new Promise(resolve => setTimeout(resolve, 50));
+            
+            // Create gradient for bars (must be done after destroy)
+            const chartCtx = ctx.getContext('2d');
+            const gradient = chartCtx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(139, 92, 246, 0.9)');
+            gradient.addColorStop(1, 'rgba(6, 182, 212, 0.9)');
+            
+            chartInstances.busPerformance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Check-ins',
+                        data: values,
+                        backgroundColor: gradient,
+                        borderColor: '#8b5cf6',
+                        borderWidth: 2,
+                        borderRadius: 12,
+                        borderSkipped: false,
+                        barThickness: 50,
+                        maxBarThickness: 50
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    layout: {
+                        padding: { left: 15, right: 15, top: 10, bottom: 5 }
+                    },
+                    plugins: {
+                        ...chartOptions.plugins,
+                        legend: { display: false },
+                        tooltip: {
+                            ...chartOptions.plugins.tooltip,
+                            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                            padding: 12,
+                            titleFont: { size: 14, weight: 'bold' },
+                            bodyFont: { size: 13 },
+                            callbacks: {
+                                label: function(context) {
+                                    return `Check-ins: ${context.parsed.y}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        ...chartOptions.scales,
+                        x: {
+                            ...chartOptions.scales.x,
+                            grid: { display: false },
+                            offset: true
+                        },
+                        y: {
+                            ...chartOptions.scales.y,
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function createStatusDistributionChart() {
+            const ctx = document.getElementById('statusDistributionChart');
+            if (!ctx) return;
+            
+            const dates = getSelectedDates();
+            if (!dates || !dates.length) return;
+            const { labels, data, colors } = await fetchStatusDistributionData(dates);
+            
+            const total = data.reduce((sum, val) => sum + val, 0);
+            
+            // Properly destroy existing chart
+            if (chartInstances.statusDistribution) {
+                chartInstances.statusDistribution.destroy();
+                chartInstances.statusDistribution = null;
+            }
+            
+            // Small delay to ensure canvas is cleared
+            await new Promise(resolve => setTimeout(resolve, 50));
+            
+            chartInstances.statusDistribution = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.map(c => c + '80'),
+                        borderColor: colors,
+                        borderWidth: 2,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    cutout: '70%',
+                    plugins: {
+                        ...chartOptions.plugins,
+                        legend: {
+                            ...chartOptions.plugins.legend,
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            ...chartOptions.plugins.tooltip,
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed || 0;
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                    return `${label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'centerText',
+                    beforeDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        const centerX = chart.chartArea.left + (chart.chartArea.right - chart.chartArea.left) / 2;
+                        const centerY = chart.chartArea.top + (chart.chartArea.bottom - chart.chartArea.top) / 2;
+                        
+                        ctx.save();
+                        ctx.font = 'bold 24px Inter';
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(total.toString(), centerX, centerY - 10);
+                        ctx.font = '12px Inter';
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.fillText('Total', centerX, centerY + 15);
+                        ctx.restore();
+                    }
+                }]
+            });
+        }
+        
+        async function createHourlyHeatmapChart() {
+            const ctx = document.getElementById('hourlyHeatmapChart');
+            if (!ctx) return;
+            
+            const date = document.getElementById('dateInput')?.value || new Date().toISOString().split('T')[0];
+            
+            try {
+                // Fetch raw records instead of aggregated data
+                const response = await fetch(`${API_BASE}/api/scan-records?date=${date}`);
+                const records = await response.json();
+                
+                // Show ALL hours from 6:00 to 22:00 (17 hours total)
+                const filteredLabels = [];
+                for (let hour = 6; hour <= 22; hour++) {
+                    filteredLabels.push(`${hour.toString().padStart(2, '0')}:00`);
+                }
+                
+                // Count check-ins per hour (only success status)
+                const hourlyCounts = new Array(17).fill(0);
+                records.forEach(record => {
+                    if (record.status === 'success') {
+                        const scanTime = new Date(record.scan_time);
+                        const hour = scanTime.getHours();
+                        if (hour >= 6 && hour <= 22) {
+                            hourlyCounts[hour - 6]++;
+                        }
+                    }
+                });
+                
+                const maxValue = Math.max(...hourlyCounts, 1);
+                
+                // Properly destroy existing chart
+                if (chartInstances.hourlyHeatmap) {
+                    chartInstances.hourlyHeatmap.destroy();
+                    chartInstances.hourlyHeatmap = null;
+                }
+                
+                // Small delay to ensure canvas is cleared
+                await new Promise(resolve => setTimeout(resolve, 50));
+                
+                chartInstances.hourlyHeatmap = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: filteredLabels,
+                        datasets: [{
+                            label: 'Check-ins',
+                            data: hourlyCounts,
+                            backgroundColor: hourlyCounts.map(val => {
+                                if (val === 0) return 'rgba(100, 116, 139, 0.2)';
+                                const intensity = maxValue > 0 ? val / maxValue : 0;
+                                if (intensity > 0.7) return 'rgba(239, 68, 68, 0.9)';
+                                if (intensity > 0.4) return 'rgba(251, 191, 36, 0.9)';
+                                return 'rgba(6, 182, 212, 0.9)';
+                            }),
+                            borderColor: hourlyCounts.map(val => {
+                                if (val === 0) return '#64748b';
+                                const intensity = maxValue > 0 ? val / maxValue : 0;
+                                if (intensity > 0.7) return '#ef4444';
+                                if (intensity > 0.4) return '#fbbf24';
+                                return '#06b6d4';
+                            }),
+                            borderWidth: 2,
+                            borderRadius: 8,
+                            barPercentage: 0.6,
+                            categoryPercentage: 0.8
+                        }]
+                    },
+                    options: {
+                        ...chartOptions,
+                        layout: {
+                            padding: { left: 15, right: 15, top: 10, bottom: 5 }
+                        },
+                        plugins: {
+                            ...chartOptions.plugins,
+                            legend: { display: false },
+                            tooltip: {
+                                ...chartOptions.plugins.tooltip,
+                                callbacks: {
+                                    label: function(context) {
+                                        const count = context.parsed.y;
+                                        return count === 0 
+                                            ? `No check-ins at ${context.label}` 
+                                            : `${count} check-in${count > 1 ? 's' : ''} at ${context.label}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            ...chartOptions.scales,
+                            x: {
+                                ...chartOptions.scales.x,
+                                grid: { display: false },
+                                offset: true
+                            },
+                            y: {
+                                ...chartOptions.scales.y,
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1,
+                                    precision: 0
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error creating hourly heatmap chart:', error);
+            }
+        }
+        
+        async function createWeeklyComparisonChart() {
+            const ctx = document.getElementById('weeklyComparisonChart');
+            if (!ctx) return;
+            
+            const selectedDates = getSelectedDates() || [];
+            const todayStr = new Date().toISOString().split('T')[0];
+            const baseDates = selectedDates.length ? selectedDates : buildDateList(14, todayStr);
+            const thisWeekDates = baseDates.slice(-7);
+            const firstThisWeek = thisWeekDates[0] || todayStr;
+            const lastWeekDates = buildDateList(7, (() => {
+                const d = new Date(firstThisWeek);
+                d.setDate(d.getDate() - 1);
+                return d.toISOString().split('T')[0];
+            })());
+
+            const thisWeek = await fetchChartData(thisWeekDates);
+            const lastWeek = await fetchChartData(lastWeekDates);
+            const thisWeekData = thisWeek.checkins.slice(-7);
+            const lastWeekData = lastWeek.checkins.slice(-7);
+            while (thisWeekData.length < 7) thisWeekData.unshift(0);
+            while (lastWeekData.length < 7) lastWeekData.unshift(0);
+            
+            const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            
+            // Properly destroy existing chart
+            if (chartInstances.weeklyComparison) {
+                chartInstances.weeklyComparison.destroy();
+                chartInstances.weeklyComparison = null;
+            }
+            
+            // Small delay to ensure canvas is cleared
+            await new Promise(resolve => setTimeout(resolve, 50));
+            
+            chartInstances.weeklyComparison = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                        datasets: [
+                            {
+                                label: 'This Week',
+                                data: thisWeekData,
+                            borderColor: '#06b6d4',
+                            backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true
+                        },
+                            {
+                                label: 'Last Week',
+                                data: lastWeekData,
+                            borderColor: '#64748b',
+                            backgroundColor: 'rgba(100, 116, 139, 0.05)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: chartOptions
+            });
+        }
+        
+        async function createBusUtilizationChart() {
+            const ctx = document.getElementById('busUtilizationChart');
+            if (!ctx) return;
+            
+            const selectedDates = getSelectedDates();
+            const dates = (selectedDates && selectedDates.length ? selectedDates.slice(-7) : buildDateList(7));
+            
+            const busData = {};
+            for (const date of dates) {
+                const { labels, values } = await fetchBusPerformanceData(date);
+                labels.forEach((bus, idx) => {
+                    if (!busData[bus]) busData[bus] = new Array(7).fill(0);
+                    busData[bus][dates.indexOf(date)] = values[idx];
+                });
+            }
+            
+            const dateLabels = dates.map(d => {
+                const date = new Date(d);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            
+            const colors = ['#06b6d4', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'];
+            const datasets = Object.keys(busData).map((bus, idx) => ({
+                label: bus,
+                data: busData[bus],
+                backgroundColor: colors[idx % colors.length] + '80',
+                borderColor: colors[idx % colors.length],
+                borderWidth: 2,
+                tension: 0.4
+            }));
+            
+            // Properly destroy existing chart
+            if (chartInstances.busUtilization) {
+                chartInstances.busUtilization.destroy();
+                chartInstances.busUtilization = null;
+            }
+            
+            // Small delay to ensure canvas is cleared
+            await new Promise(resolve => setTimeout(resolve, 50));
+            
+            chartInstances.busUtilization = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dateLabels,
+                    datasets: datasets
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            stacked: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function createGPSAccuracyChart() {
+            const ctx = document.getElementById('gpsAccuracyChart');
+            if (!ctx) return;
+            
+            const date = document.getElementById('dateInput')?.value || new Date().toISOString().split('T')[0];
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/scan-records?date=${date}`);
+                const records = await response.json();
+                
+                const accuracyData = records
+                    .filter(r => r.gps_accuracy !== null && r.gps_accuracy !== undefined)
+                    .map((r, idx) => ({
+                        x: idx + 1,
+                        y: r.gps_accuracy,
+                        status: r.status
+                    }));
+                
+                // Properly destroy existing chart
+                if (chartInstances.gpsAccuracy) {
+                    chartInstances.gpsAccuracy.destroy();
+                    chartInstances.gpsAccuracy = null;
+                }
+                
+                // Small delay to ensure canvas is cleared
+                await new Promise(resolve => setTimeout(resolve, 50));
+                
+                chartInstances.gpsAccuracy = new Chart(ctx, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'GPS Accuracy',
+                            data: accuracyData,
+                            backgroundColor: accuracyData.map(d => {
+                                if (d.y < 50) return 'rgba(16, 185, 129, 0.6)';
+                                if (d.y < 100) return 'rgba(251, 191, 36, 0.6)';
+                                return 'rgba(239, 68, 68, 0.6)';
+                            }),
+                            borderColor: accuracyData.map(d => {
+                                if (d.y < 50) return '#10b981';
+                                if (d.y < 100) return '#fbbf24';
+                                return '#ef4444';
+                            }),
+                            borderWidth: 2,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        }]
+                    },
+                    options: {
+                        ...chartOptions,
+                        plugins: {
+                            ...chartOptions.plugins,
+                            legend: { display: false }
+                        },
+                        scales: {
+                            ...chartOptions.scales,
+                            y: {
+                                ...chartOptions.scales.y,
+                                title: {
+                                    display: true,
+                                    text: 'Accuracy (meters)',
+                                    color: '#94a3b8'
+                                }
+                            },
+                            x: {
+                                ...chartOptions.scales.x,
+                                title: {
+                                    display: true,
+                                    text: 'Check-in Number',
+                                    color: '#94a3b8'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error creating GPS accuracy chart:', error);
+            }
+        }
+        
+        async function createSuccessRateChart() {
+            const ctx = document.getElementById('successRateChart');
+            if (!ctx) return;
+            
+            const dates = getSelectedDates();
+            if (!dates || !dates.length) return;
+            const { checkins } = await fetchChartData(dates);
+            const successRates = [];
+            
+            for (const date of dates) {
+                try {
+                    const response = await fetch(`${API_BASE}/api/scan-records?date=${date}`);
+                    const records = await response.json();
+                    const total = records.length;
+                    const success = records.filter(r => r.status === 'success').length;
+                    successRates.push(total > 0 ? (success / total) * 100 : 0);
+                } catch (error) {
+                    successRates.push(0);
+                }
+            }
+            
+            const dateLabels = dates.map(d => {
+                const date = new Date(d);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            
+            // Properly destroy existing chart
+            if (chartInstances.successRate) {
+                chartInstances.successRate.destroy();
+                chartInstances.successRate = null;
+            }
+            
+            // Small delay to ensure canvas is cleared
+            await new Promise(resolve => setTimeout(resolve, 50));
+            
+            chartInstances.successRate = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dateLabels,
+                    datasets: [
+                        {
+                            label: 'Success Rate',
+                            data: successRates,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        },
+                        {
+                            label: 'Target (95%)',
+                            data: new Array(successRates.length).fill(95),
+                            borderColor: '#fbbf24',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Success Rate (%)',
+                                color: '#94a3b8'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function createLiveActivityChart() {
+            const ctx = document.getElementById('liveActivityChart');
+            if (!ctx) return;
+            
+            const date = new Date().toISOString().split('T')[0];
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/scan-records?date=${date}`);
+                const records = await response.json();
+                const recentRecords = records.slice(-50).reverse();
+                
+                // Group by time intervals and count check-ins
+                const timeData = {};
+                recentRecords.forEach(r => {
+                    const scanTime = new Date(r.scan_time);
+                    const timeKey = scanTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                    if (!timeData[timeKey]) {
+                        timeData[timeKey] = { success: 0, total: 0 };
+                    }
+                    timeData[timeKey].total++;
+                    if (r.status === 'success') {
+                        timeData[timeKey].success++;
+                    }
+                });
+                
+                const labels = Object.keys(timeData).sort();
+                const checkinData = labels.map(key => timeData[key].success);
+                
+                // Properly destroy existing chart
+                if (chartInstances.liveActivity) {
+                    chartInstances.liveActivity.destroy();
+                    chartInstances.liveActivity = null;
+                }
+                
+                // Small delay to ensure canvas is cleared
+                await new Promise(resolve => setTimeout(resolve, 50));
+                
+                // Create beautiful gradient (must be done after destroy)
+                const chartCtx = ctx.getContext('2d');
+                const gradient = chartCtx.createLinearGradient(0, 0, 0, 300);
+                gradient.addColorStop(0, 'rgba(6, 182, 212, 0.5)');
+                gradient.addColorStop(0.5, 'rgba(139, 92, 246, 0.3)');
+                gradient.addColorStop(1, 'rgba(6, 182, 212, 0.05)');
+                
+                chartInstances.liveActivity = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Check-ins',
+                            data: checkinData,
+                            borderColor: '#06b6d4',
+                            backgroundColor: gradient,
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.5,
+                            pointRadius: 3,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: '#06b6d4',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 2,
+                            pointHoverBackgroundColor: '#8b5cf6',
+                            pointHoverBorderColor: '#ffffff',
+                            pointHoverBorderWidth: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                enabled: true,
+                                mode: 'index',
+                                intersect: false,
+                                backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                                padding: 12,
+                                titleFont: { size: 13, weight: 'bold' },
+                                bodyFont: { size: 12 },
+                                callbacks: {
+                                    title: function(context) {
+                                        return `Time: ${context[0].label}`;
+                                    },
+                                    label: function(context) {
+                                        const index = context.dataIndex;
+                                        const timeKey = labels[index];
+                                        const data = timeData[timeKey];
+                                        return [
+                                            `Check-ins: ${data.success}`,
+                                            `Total scans: ${data.total}`
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                display: true,
+                                grid: { 
+                                    display: true,
+                                    color: 'rgba(148, 163, 184, 0.1)',
+                                    drawBorder: false
+                                },
+                                ticks: {
+                                    maxRotation: 45,
+                                    minRotation: 45,
+                                    maxTicksLimit: 12,
+                                    font: { size: 10 }
+                                }
+                            },
+                            y: {
+                                display: true,
+                                grid: { 
+                                    display: true,
+                                    color: 'rgba(148, 163, 184, 0.1)',
+                                    drawBorder: false
+                                },
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1,
+                                    font: { size: 10 }
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error creating live activity chart:', error);
+            }
+        }
+        
+        // ============================================
+        // Chart Management Functions
+        // ============================================
+        
+        async function updateAllCharts() {
+            await Promise.all([
+                createDailyTrendsChart(),
+                createBusPerformanceChart(),
+                createStatusDistributionChart(),
+                createHourlyHeatmapChart(),
+                createWeeklyComparisonChart(),
+                createBusUtilizationChart(),
+                createGPSAccuracyChart(),
+                createSuccessRateChart(),
+                createLiveActivityChart()
+            ]);
+            updateLiveCounter();
+        }
+        
+        function refreshAllCharts() {
+            updateAllCharts();
+            showToast('Charts refreshed', 'success');
+        }
+        
+        function toggleAdvancedAnalytics() {
+            const content = document.getElementById('advancedAnalyticsContent');
+            const icon = document.getElementById('advancedAnalyticsIcon');
+            content.classList.toggle('hidden');
+            icon.style.transform = content.classList.contains('hidden') ? 'rotate(0deg)' : 'rotate(180deg)';
+        }
+        
+        async function exportChart(chartId) {
+            const canvas = document.getElementById(chartId);
+            if (!canvas) return;
+            
+            // Map chart IDs to instance keys
+            const chartKeyMap = {
+                'dailyTrendsChart': 'dailyTrends',
+                'busPerformanceChart': 'busPerformance',
+                'statusDistributionChart': 'statusDistribution',
+                'hourlyHeatmapChart': 'hourlyHeatmap',
+                'weeklyComparisonChart': 'weeklyComparison',
+                'busUtilizationChart': 'busUtilization',
+                'gpsAccuracyChart': 'gpsAccuracy',
+                'successRateChart': 'successRate',
+                'liveActivityChart': 'liveActivity'
+            };
+            
+            const chartKey = chartKeyMap[chartId];
+            const chart = chartInstances[chartKey];
+            if (!chart) {
+                showToast('Chart not ready yet', 'warning');
+                return;
+            }
+            
+            const url = chart.toBase64Image('image/png', 1);
+            const link = document.createElement('a');
+            link.download = `${chartId}_${new Date().toISOString().split('T')[0]}.png`;
+            link.href = url;
+            link.click();
+            showToast('Chart exported successfully', 'success');
+        }
+        
+        async function updateLiveCounter() {
+            const date = new Date().toISOString().split('T')[0];
+            try {
+                const response = await fetch(`${API_BASE}/api/stats?date=${date}`);
+                const data = await response.json();
+                const total = data.reduce((sum, trip) => sum + trip.arrival_count, 0);
+                
+                const counter = document.getElementById('liveCheckinCounter');
+                if (counter) {
+                    counter.classList.add('counter-pulse');
+                    counter.textContent = total;
+                    setTimeout(() => counter.classList.remove('counter-pulse'), 300);
+                }
+                
+                document.getElementById('lastUpdateTime').textContent = 'Just now';
+            } catch (error) {
+                console.error('Error updating live counter:', error);
+            }
+        }
+        
+        // Initialize charts on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Wait a bit for DOM to be ready
+            setTimeout(() => {
+                updateAllCharts();
+                
+                // Auto-refresh every 30 seconds
+                chartUpdateInterval = setInterval(() => {
+                    updateLiveCounter();
+                    createLiveActivityChart();
+                    const now = new Date();
+                    document.getElementById('lastUpdateTime').textContent = 
+                        `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+                }, 30000);
+            }, 1000);
+        });
+        
+        // Clean up interval on page unload
+        window.addEventListener('beforeunload', () => {
+            if (chartUpdateInterval) {
+                clearInterval(chartUpdateInterval);
+            }
+        });
+    </script>
+</body>
+</html>

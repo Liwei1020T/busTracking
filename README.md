@@ -13,24 +13,59 @@ A production-ready system for counting bus arrival headcount at a factory using 
 
 - **QR Code Check-in**: Employees scan a fixed QR code inside the bus when arriving at the factory
 - **GPS Geofencing**: Ensures scans only count when inside the factory area
+- **GPS Pre-warm**: Location acquired immediately when page loads for faster check-in
 - **Anonymous Counting**: Uses device tokens for de-duplication without tracking personal data
 - **Time Window Validation**: Scans only count during designated arrival windows
 - **Admin Dashboard**: View arrival counts, manage buses, generate QR codes
 - **Excel Export**: Download data as CSV files (compatible with Excel)
+- **API Pagination**: Efficient data retrieval for large datasets
 
 ## Project Structure
 
 ```
 QR_tracking/
-├── main.py              # FastAPI backend with all endpoints
-├── checkin.html         # Mobile check-in page for employees
-├── admin.html           # Admin dashboard
-├── requirements.txt     # Python dependencies
-├── supabase_schema.sql  # Database schema for Supabase
-├── .env.example         # Environment variables template
-├── .env                 # Your local environment config (create this)
-├── START_FIXED_URL.bat  # One-click start script (Windows)
-└── README.md            # This file
+├── app/                     # 📦 Main application package
+│   ├── main.py              # FastAPI app entry point
+│   ├── config.py            # Configuration (env vars, constants)
+│   ├── database.py          # SQLAlchemy engine/session
+│   ├── dependencies.py      # FastAPI dependencies (get_db, auth)
+│   │
+│   ├── models/              # ORM Models
+│   │   ├── bus.py
+│   │   ├── trip.py
+│   │   └── scan_record.py
+│   │
+│   ├── schemas/             # Pydantic Schemas
+│   │   ├── checkin.py
+│   │   ├── bus.py
+│   │   ├── trip.py
+│   │   ├── stats.py
+│   │   └── qr.py
+│   │
+│   ├── routers/             # API Endpoints
+│   │   ├── health.py        # /health, /api/admin/config
+│   │   ├── checkin.py       # /api/checkin
+│   │   ├── stats.py         # /api/stats, /api/scan-records
+│   │   ├── buses.py         # /api/buses CRUD
+│   │   ├── trips.py         # /api/bus-trips CRUD
+│   │   ├── exports.py       # /api/export/*
+│   │   └── qr_state.py      # /api/admin/qr-state
+│   │
+│   └── utils/               # Helper functions
+│       ├── geo.py           # haversine_distance
+│       ├── time.py          # get_current_time
+│       └── files.py         # file operations
+│
+├── static/                  # Frontend files
+│   ├── admin.html           # Admin dashboard
+│   ├── checkin.html         # Mobile check-in page
+│   └── qrious.min.js        # QR code library
+│
+├── requirements.txt         # Python dependencies
+├── supabase_schema.sql      # Database schema for Supabase
+├── .env.example             # Environment variables template
+├── START_FIXED_URL.bat      # One-click start script (Windows)
+└── README.md                # This file
 ```
 
 ---
@@ -40,7 +75,7 @@ QR_tracking/
 ### Prerequisites
 - Python 3.10+
 - Windows 10/11
-- Cloudflare account (with domain `li-wei.net` configured)
+- Cloudflare account (with domain configured)
 
 ---
 
@@ -48,7 +83,8 @@ QR_tracking/
 
 ```powershell
 cd C:\Users\tanli\Desktop\Jabil\QR_tracking
-pip install -r requirements.txt
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
 ```
 
 ---
@@ -69,7 +105,7 @@ winget install Cloudflare.cloudflared
 ```powershell
 cloudflared tunnel login
 ```
-The browser will open automatically; choose your `li-wei.net` domain to authorize.
+The browser will open automatically; choose your domain to authorize.
 
 #### 3.2 Create a Named Tunnel
 ```powershell
@@ -78,7 +114,7 @@ cloudflared tunnel create bus_tracking
 
 #### 3.3 Configure DNS Routing
 ```powershell
-cloudflared tunnel route dns bus_tracking bus.li-wei.net
+cloudflared tunnel route dns bus_tracking bus.your-domain.com
 ```
 
 #### 3.4 Configure Routing in Cloudflare Dashboard
@@ -87,7 +123,7 @@ cloudflared tunnel route dns bus_tracking bus.li-wei.net
 3. Click the `bus_tracking` tunnel
 4. Under **Public Hostname**, add:
    - **Subdomain**: `bus`
-   - **Domain**: `li-wei.net`
+   - **Domain**: `your-domain.com`
    - **Service**: `http://localhost:8000` ⚠️ Use **http**, not https
 
 ---
@@ -130,7 +166,7 @@ Double-click `START_FIXED_URL.bat`
 **Terminal 1 - Start the server:**
 ```powershell
 cd C:\Users\tanli\Desktop\Jabil\QR_tracking
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 **Terminal 2 - Start Cloudflare Tunnel:**
@@ -144,8 +180,8 @@ cloudflared tunnel run bus_tracking
 
 | Page | Local URL | Public URL (fixed domain) |
 |------|----------|---------------------|
-| Admin Page | http://localhost:8000/static/admin.html | https://bus.li-wei.net/static/admin.html |
-| Check-in Page | http://localhost:8000/static/checkin.html?bus_id=BUS_01 | https://bus.li-wei.net/static/checkin.html?bus_id=BUS_01 |
+| Admin Page | http://localhost:8000/static/admin.html | https://bus.your-domain.com/static/admin.html |
+| Check-in Page | http://localhost:8000/static/checkin.html?bus_id=BUS_01 | https://bus.your-domain.com/static/checkin.html?bus_id=BUS_01 |
 
 > ✅ Once using the custom domain, the URL stays fixed and you don't need to regenerate QR codes!
 
@@ -196,15 +232,18 @@ cloudflared tunnel run bus_tracking
 |------|------|------|
 | `/api/checkin` | POST | Employee check-in |
 | `/api/stats` | GET | Get trip statistics |
-| `/api/scan-records` | GET | Get scan records |
+| `/api/scan-records` | GET | Get scan records (with pagination) |
 | `/api/buses` | GET | Get all buses |
 | `/api/buses` | POST | Add a bus |
 | `/api/buses/{id}` | PUT | Update a bus |
 | `/api/buses/{id}` | DELETE | Delete a bus |
+| `/api/bus-trips` | GET | Get all trips |
+| `/api/bus-trips` | POST | Create a trip |
 | `/api/export/summary` | GET | Export summary CSV |
 | `/api/export/raw` | GET | Export raw records CSV |
-| `/api/admin/init-demo-data` | POST | Initialize demo data |
+| `/api/bus-trips/admin/init-demo-data` | POST | Initialize demo data |
 | `/api/admin/config` | GET | View configuration |
+| `/api/admin/qr-state` | GET/POST | QR generator state |
 | `/health` | GET | Health check |
 
 ---
@@ -245,6 +284,21 @@ cloudflared tunnel run bus_tracking
 
 ---
 
+## ⚙️ Configuration Options
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `DATABASE_URL` | Database connection string | `sqlite:///./bus_headcount.db` |
+| `FACTORY_LAT` | Factory latitude | `3.1234` |
+| `FACTORY_LNG` | Factory longitude | `101.5678` |
+| `FACTORY_RADIUS_METERS` | Geofence radius | `100` |
+| `TIMEZONE` | Timezone for timestamps | `Asia/Kuala_Lumpur` |
+| `API_SECRET_KEY` | Optional API key for admin endpoints | None |
+| `ALLOWED_ORIGINS` | CORS allowed origins | `*` |
+| `LOG_LEVEL` | Logging level | `INFO` |
+
+---
+
 ## ⚙️ How It Works
 
 ### 1. Device Token (Anonymous De-duplication)
@@ -256,7 +310,12 @@ cloudflared tunnel run bus_tracking
 - Uses the **Haversine formula** to calculate distance
 - Check-in only succeeds within the factory radius
 
-### 3. Time Window Validation
+### 3. GPS Pre-warm
+- GPS acquisition starts immediately when the page loads
+- Position is cached for 30 seconds
+- Reduces check-in time significantly
+
+### 4. Time Window Validation
 - Each trip has a configured arrival time window
 - Scans outside the window are rejected
 
@@ -265,7 +324,7 @@ cloudflared tunnel run bus_tracking
 ## ⚠️ Notes
 
 ### Cloudflare Named Tunnel (recommended)
-- Uses custom domain `bus.li-wei.net` so the URL is fixed
+- Uses custom domain so the URL is fixed
 - Configure once; afterwards just run `cloudflared tunnel run bus_tracking`
 - No need to regenerate QR codes
 
@@ -276,16 +335,17 @@ cloudflared tunnel run bus_tracking
 
 ### Data Security
 - For production, use Supabase or another cloud database
-- Do not upload SQLite database files to public repositories
+- Set `API_SECRET_KEY` to protect admin endpoints
+- Configure `ALLOWED_ORIGINS` to restrict CORS
 
 ---
 
 ## 🔄 Common Commands
 
 ```powershell
-# Start server
+# Start server (modular app)
 cd C:\Users\tanli\Desktop\Jabil\QR_tracking
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 # Start Cloudflare Named Tunnel (fixed domain)
 cloudflared tunnel run bus_tracking
@@ -308,6 +368,7 @@ cloudflared tunnel list
 | Check-in shows "invalid_time" | Check the trip time window settings |
 | Tunnel URL is not reachable | Check whether the server is running |
 | Database connection failed | Check `DATABASE_URL` in `.env` |
+| Module not found error | Make sure you're using `app.main:app` not `main:app` |
 
 ---
 

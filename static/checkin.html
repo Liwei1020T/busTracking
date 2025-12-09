@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bus Arrival Check-in</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom animations */
+        @keyframes gradient-shift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 30px rgba(6, 182, 212, 0.4), 0 0 60px rgba(139, 92, 246, 0.2); }
+            50% { box-shadow: 0 0 50px rgba(6, 182, 212, 0.6), 0 0 100px rgba(139, 92, 246, 0.4); }
+        }
+        @keyframes scale-in {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        @keyframes confetti-fall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        @keyframes checkmark-draw {
+            0% { stroke-dashoffset: 100; }
+            100% { stroke-dashoffset: 0; }
+        }
+        @keyframes gps-pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradient-shift 8s ease infinite;
+        }
+        
+        .animate-pulse-glow {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+        
+        .animate-scale-in {
+            animation: scale-in 0.5s ease-out;
+        }
+        
+        .animate-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+        
+        .animate-gps-pulse {
+            animation: gps-pulse 2s ease-in-out infinite;
+        }
+        
+        /* Glassmorphism effect */
+        .glass-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+        }
+        
+        /* Gradient text */
+        .gradient-text {
+            background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        /* Checkmark SVG animation */
+        .checkmark {
+            stroke-dasharray: 100;
+            stroke-dashoffset: 100;
+            animation: checkmark-draw 0.6s ease-out forwards;
+        }
+        
+        /* Loading spinner */
+        .spinner {
+            border: 3px solid rgba(6, 182, 212, 0.2);
+            border-top-color: #06b6d4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Confetti pieces */
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #06b6d4;
+            animation: confetti-fall 3s ease-out forwards;
+        }
+        
+        /* Status indicator */
+        .status-indicator {
+            transition: all 0.3s ease;
+        }
+        
+        .status-indicator.searching {
+            color: #f59e0b;
+        }
+        
+        .status-indicator.ready {
+            color: #10b981;
+        }
+        
+        .status-indicator.error {
+            color: #ef4444;
+        }
+        
+        /* Button states */
+        .checkin-button {
+            min-height: 64px;
+            font-size: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .checkin-button:active {
+            transform: scale(0.98);
+        }
+        
+        .checkin-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Time window indicator */
+        .time-window {
+            transition: all 0.3s ease;
+        }
+        
+        .time-window.active {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: #10b981;
+        }
+        
+        .time-window.inactive {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #f59e0b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 animate-gradient">
+    <!-- Main Container -->
+    <div id="mainContainer" class="w-full max-w-md">
+        <!-- Content will be loaded by JavaScript -->
+    </div>
+    
+    <!-- Confetti Container -->
+    <div id="confettiContainer"></div>
+    
+    <script>
+        // ============================================
+        // Configuration
+        // ============================================
+        const API_BASE = window.location.origin;
+        const GPS_OPTIONS = {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0
+        };
+        
+        // GPS Pre-warm cache
+        let cachedPosition = null;
+        let gpsWarmupPromise = null;
+        let gpsWarmupStartTime = null;
+        
+        // ============================================
+        // GPS Pre-warm System
+        // ============================================
+        function startGPSWarmup() {
+            if (!navigator.geolocation) {
+                console.warn('Geolocation not supported');
+                return;
+            }
+            
+            gpsWarmupStartTime = Date.now();
+            console.log('Starting GPS warmup...');
+            
+            gpsWarmupPromise = new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const elapsed = Date.now() - gpsWarmupStartTime;
+                        console.log(`GPS warmup complete in ${elapsed}ms`);
+                        cachedPosition = position;
+                        resolve(position);
+                        
+                        // Update UI to show GPS is ready
+                        const gpsIcon = document.getElementById('gpsIcon');
+                        const gpsStatusText = document.getElementById('gpsStatusText');
+                        const gpsDetails = document.getElementById('gpsDetails');
+                        if (gpsIcon && gpsStatusText) {
+                            gpsIcon.className = 'status-indicator ready';
+                            gpsIcon.innerHTML = '<i data-lucide="map-pin" class="w-6 h-6"></i>';
+                            gpsStatusText.textContent = 'GPS Ready';
+                            gpsDetails.textContent = `Accuracy: ${position.coords.accuracy.toFixed(0)}m`;
+                            lucide.createIcons();
+                        }
+                    },
+                    (error) => {
+                        console.warn('GPS warmup failed:', error.message);
+                        reject(error);
+                        
+                        // Update UI to show GPS error
+                        const gpsIcon = document.getElementById('gpsIcon');
+                        const gpsStatusText = document.getElementById('gpsStatusText');
+                        const gpsDetails = document.getElementById('gpsDetails');
+                        if (gpsIcon && gpsStatusText) {
+                            gpsIcon.className = 'status-indicator error';
+                            gpsIcon.innerHTML = '<i data-lucide="map-pin-off" class="w-6 h-6"></i>';
+                            gpsStatusText.textContent = 'GPS Warmup Failed';
+                            gpsDetails.textContent = 'Will retry on check-in';
+                            lucide.createIcons();
+                        }
+                    },
+                    GPS_OPTIONS
+                );
+            });
+        }
+        
+        async function getPosition() {
+            // If we have a fresh cached position (less than 30 seconds old), use it
+            if (cachedPosition) {
+                const age = Date.now() - cachedPosition.timestamp;
+                if (age < 30000) {
+                    console.log(`Using cached GPS position (${age}ms old)`);
+                    return cachedPosition;
+                }
+            }
+            
+            // If warmup is in progress, wait for it
+            if (gpsWarmupPromise) {
+                try {
+                    const position = await gpsWarmupPromise;
+                    if (position) return position;
+                } catch (e) {
+                    console.log('Warmup failed, requesting fresh position');
+                }
+            }
+            
+            // Request fresh position
+            return new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, GPS_OPTIONS);
+            });
+        }
+        
+        // ============================================
+        // Device Token Management
+        // ============================================
+        function getDeviceToken() {
+            const STORAGE_KEY = 'bus_checkin_device_token';
+            let token = localStorage.getItem(STORAGE_KEY);
+            if (!token) {
+                const array = new Uint8Array(16);
+                crypto.getRandomValues(array);
+                token = Array.from(array)
+                    .map(b => b.toString(16).padStart(2, '0'))
+                    .join('');
+                token = `${token.slice(0,8)}-${token.slice(8,12)}-${token.slice(12,16)}-${token.slice(16,20)}-${token.slice(20)}`;
+                localStorage.setItem(STORAGE_KEY, token);
+                console.log('Generated new device token:', token);
+            }
+            return token;
+        }
+        
+        // ============================================
+        // URL Parameter Parsing
+        // ============================================
+        function getBusIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('bus_id');
+        }
+        
+        // ============================================
+        // UI Rendering Functions
+        // ============================================
+        function showError(message) {
+            document.getElementById('mainContainer').innerHTML = `
+                <div class="glass-card rounded-3xl p-8 shadow-2xl animate-scale-in">
+                    <div class="text-center mb-6">
+                        <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-red-500/20 mb-4 animate-shake">
+                            <i data-lucide="x-circle" class="w-12 h-12 text-red-400"></i>
+                        </div>
+                        <h1 class="text-2xl font-bold text-white mb-2">Error</h1>
+                        <p class="text-slate-400">${message}</p>
+                    </div>
+                    <div class="text-center text-sm text-slate-500">
+                        <p>Please scan a valid bus QR code</p>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+        
+        function showCheckinPage(busId) {
+            document.getElementById('mainContainer').innerHTML = `
+                <div class="glass-card rounded-3xl p-8 shadow-2xl animate-scale-in">
+                    <!-- Logo/Brand -->
+                    <div class="text-center mb-8">
+                        <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-cyan-500 to-purple-500 mb-4">
+                            <i data-lucide="bus" class="w-12 h-12 text-white"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold gradient-text mb-2">Bus Arrival</h1>
+                        <p class="text-slate-400">Check-in System</p>
+                    </div>
+                    
+                    <!-- Bus Information -->
+                    <div class="bg-gradient-to-br from-cyan-500/20 to-purple-500/20 rounded-2xl p-6 mb-6 border border-cyan-500/30">
+                        <div class="text-center">
+                            <div class="text-5xl font-bold gradient-text mb-2">${busId}</div>
+                            <div class="text-sm text-slate-400">Bus ID</div>
+                        </div>
+                    </div>
+                    
+                    <!-- GPS Status Indicator -->
+                    <div id="gpsStatusContainer" class="mb-6">
+                        <div class="flex items-center justify-center gap-3 p-4 bg-slate-800/50 rounded-xl border border-slate-700">
+                            <div id="gpsIcon" class="status-indicator searching">
+                                <i data-lucide="map-pin" class="w-6 h-6 animate-gps-pulse"></i>
+                            </div>
+                            <div class="flex-1">
+                                <div id="gpsStatusText" class="text-sm font-medium text-slate-300">Warming up GPS...</div>
+                                <div id="gpsDetails" class="text-xs text-slate-500 mt-1">Acquiring satellite signal</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Time Window Display (if available) -->
+                    <div id="timeWindowContainer" class="mb-6 hidden">
+                        <div id="timeWindow" class="time-window p-4 rounded-xl border text-center">
+                            <div class="text-sm font-semibold mb-1">Check-in Window</div>
+                            <div id="timeWindowText" class="text-lg"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Message Area -->
+                    <div id="messageArea" class="mb-6 hidden">
+                        <div id="messageContent" class="p-4 rounded-xl"></div>
+                    </div>
+                    
+                    <!-- Check-in Button -->
+                    <button id="checkinBtn" onclick="performCheckin('${busId}')" class="checkin-button w-full bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white font-bold py-4 px-6 rounded-2xl shadow-lg animate-pulse-glow flex items-center justify-center gap-3">
+                        <i data-lucide="check-circle" class="w-6 h-6"></i>
+                        <span>Check In Now</span>
+                    </button>
+                    
+                    <!-- Arrival Count Display -->
+                    <div id="countDisplay" class="mt-6 hidden">
+                        <div class="bg-gradient-to-br from-green-500/20 to-emerald-500/20 rounded-2xl p-6 border border-green-500/30 text-center">
+                            <div id="arrivalCount" class="text-6xl font-bold gradient-text mb-2">0</div>
+                            <div class="text-sm text-slate-400">People arrived on this trip</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Footer -->
+                    <div class="mt-8 text-center text-xs text-slate-500">
+                        <p>Scan this QR when the bus arrives at factory</p>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+            
+            // Start GPS warmup after page is rendered
+            startGPSWarmup();
+        }
+        
+        function showMessage(type, message) {
+            const messageArea = document.getElementById('messageArea');
+            const messageContent = document.getElementById('messageContent');
+            const colors = {
+                success: 'bg-green-500/20 border-green-500/50 text-green-400',
+                error: 'bg-red-500/20 border-red-500/50 text-red-400',
+                warning: 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400',
+                info: 'bg-blue-500/20 border-blue-500/50 text-blue-400'
+            };
+            messageContent.className = `p-4 rounded-xl border ${colors[type] || colors.info}`;
+            messageContent.innerHTML = message;
+            messageArea.classList.remove('hidden');
+            lucide.createIcons();
+        }
+        
+        function setButtonState(loading, disabled, text = null) {
+            const btn = document.getElementById('checkinBtn');
+            if (loading) {
+                btn.innerHTML = `
+                    <div class="spinner w-6 h-6 border-2"></div>
+                    <span>Getting Location...</span>
+                `;
+                btn.disabled = true;
+                btn.classList.remove('animate-pulse-glow');
+            } else if (disabled) {
+                btn.disabled = true;
+                btn.classList.remove('animate-pulse-glow');
+                if (text) {
+                    btn.innerHTML = `<i data-lucide="check-circle" class="w-6 h-6"></i><span>${text}</span>`;
+                    lucide.createIcons();
+                }
+            } else {
+                btn.innerHTML = '<i data-lucide="check-circle" class="w-6 h-6"></i><span>Check In Now</span>';
+                btn.disabled = false;
+                btn.classList.add('animate-pulse-glow');
+                lucide.createIcons();
+            }
+        }
+        
+        function updateGPSStatus(status, details = '') {
+            const gpsIcon = document.getElementById('gpsIcon');
+            const gpsStatusText = document.getElementById('gpsStatusText');
+            const gpsDetails = document.getElementById('gpsDetails');
+            
+            gpsIcon.className = `status-indicator ${status}`;
+            if (status === 'searching') {
+                gpsIcon.innerHTML = '<i data-lucide="map-pin" class="w-6 h-6 animate-gps-pulse"></i>';
+                gpsStatusText.textContent = 'Detecting GPS...';
+                gpsDetails.textContent = '';
+            } else if (status === 'ready') {
+                gpsIcon.innerHTML = '<i data-lucide="map-pin" class="w-6 h-6"></i>';
+                gpsStatusText.textContent = 'GPS Ready';
+                gpsDetails.textContent = details;
+            } else if (status === 'error') {
+                gpsIcon.innerHTML = '<i data-lucide="map-pin-off" class="w-6 h-6"></i>';
+                gpsStatusText.textContent = 'GPS Error';
+                gpsDetails.textContent = details;
+            }
+            lucide.createIcons();
+        }
+        
+        function showArrivalCount(count) {
+            const countDisplay = document.getElementById('countDisplay');
+            const arrivalCount = document.getElementById('arrivalCount');
+            countDisplay.classList.remove('hidden');
+            arrivalCount.textContent = count;
+            // Animate count
+            arrivalCount.classList.add('animate-scale-in');
+            setTimeout(() => arrivalCount.classList.remove('animate-scale-in'), 500);
+        }
+        
+        function createConfetti() {
+            const container = document.getElementById('confettiContainer');
+            const colors = ['#06b6d4', '#8b5cf6', '#10b981', '#f59e0b'];
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDelay = Math.random() * 3 + 's';
+                confetti.style.width = (Math.random() * 10 + 5) + 'px';
+                confetti.style.height = confetti.style.width;
+                container.appendChild(confetti);
+                setTimeout(() => confetti.remove(), 3000);
+            }
+        }
+        
+        // ============================================
+        // Check-in Logic
+        // ============================================
+        async function performCheckin(busId) {
+            const deviceToken = getDeviceToken();
+            setButtonState(true, false);
+            updateGPSStatus('searching');
+            
+            try {
+                // Use pre-warmed GPS position or get fresh one
+                const position = await getPosition();
+                
+                const { latitude, longitude, accuracy } = position.coords;
+                updateGPSStatus('ready', `Accuracy: ${accuracy.toFixed(0)}m`);
+                
+                // Send check-in request to backend
+                const response = await fetch(`${API_BASE}/api/checkin`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        bus_id: busId,
+                        gps_lat: latitude,
+                        gps_lng: longitude,
+                        accuracy: accuracy,
+                        device_token: deviceToken,
+                        scan_type: 'arrival'
+                    })
+                });
+                
+                const result = await response.json();
+                
+                // Handle different response statuses
+                switch (result.status) {
+                    case 'success':
+                        createConfetti();
+                        showMessage('success', `
+                            <div class="flex items-center justify-center gap-3 mb-2">
+                                <svg class="w-12 h-12 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path class="checkmark" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            </div>
+                            <div class="text-xl font-bold mb-1">Check-in Successful!</div>
+                            <div class="text-sm">${result.message}</div>
+                        `);
+                        if (result.arrival_count) {
+                            showArrivalCount(result.arrival_count);
+                        }
+                        setButtonState(false, true, '✓ Checked In');
+                        // Vibrate if supported
+                        if (navigator.vibrate) {
+                            navigator.vibrate([200, 100, 200]);
+                        }
+                        break;
+                        
+                    case 'duplicate':
+                        showMessage('warning', `
+                            <div class="flex items-center justify-center gap-3 mb-2">
+                                <i data-lucide="info" class="w-12 h-12"></i>
+                            </div>
+                            <div class="text-xl font-bold mb-1">Already Checked In</div>
+                            <div class="text-sm">${result.message}</div>
+                        `);
+                        setButtonState(false, true, '✓ Already Counted');
+                        break;
+                        
+                    case 'out_of_factory':
+                        updateGPSStatus('error', 'Outside factory area');
+                        showMessage('error', `
+                            <div class="flex items-center justify-center gap-3 mb-2">
+                                <i data-lucide="map-pin-off" class="w-12 h-12"></i>
+                            </div>
+                            <div class="text-xl font-bold mb-1">Location Error</div>
+                            <div class="text-sm">${result.message}</div>
+                            <div class="text-xs mt-2 opacity-75">Please move closer to the factory area</div>
+                        `);
+                        setButtonState(false, false);
+                        break;
+                        
+                    case 'invalid_time':
+                        showMessage('error', `
+                            <div class="flex items-center justify-center gap-3 mb-2">
+                                <i data-lucide="clock" class="w-12 h-12"></i>
+                            </div>
+                            <div class="text-xl font-bold mb-1">Wrong Time</div>
+                            <div class="text-sm">${result.message}</div>
+                        `);
+                        setButtonState(false, false);
+                        break;
+                        
+                    default:
+                        showMessage('error', `
+                            <div class="flex items-center justify-center gap-3 mb-2">
+                                <i data-lucide="x-circle" class="w-12 h-12"></i>
+                            </div>
+                            <div class="text-xl font-bold mb-1">Error</div>
+                            <div class="text-sm">${result.message || 'Unknown error occurred'}</div>
+                        `);
+                        setButtonState(false, false);
+                }
+                
+            } catch (error) {
+                console.error('Check-in error:', error);
+                updateGPSStatus('error');
+                
+                if (error.code === 1) {
+                    // GeolocationPositionError.PERMISSION_DENIED
+                    showMessage('error', `
+                        <div class="flex items-center justify-center gap-3 mb-2">
+                            <i data-lucide="shield-off" class="w-12 h-12"></i>
+                        </div>
+                        <div class="text-xl font-bold mb-1">Location Permission Denied</div>
+                        <div class="text-sm">Please enable location access in your browser settings and try again.</div>
+                    `);
+                } else if (error.code === 2) {
+                    // GeolocationPositionError.POSITION_UNAVAILABLE
+                    showMessage('error', `
+                        <div class="flex items-center justify-center gap-3 mb-2">
+                            <i data-lucide="map-pin-off" class="w-12 h-12"></i>
+                        </div>
+                        <div class="text-xl font-bold mb-1">Location Unavailable</div>
+                        <div class="text-sm">Unable to determine your location. Please try again outdoors.</div>
+                    `);
+                } else if (error.code === 3) {
+                    // GeolocationPositionError.TIMEOUT
+                    showMessage('error', `
+                        <div class="flex items-center justify-center gap-3 mb-2">
+                            <i data-lucide="hourglass" class="w-12 h-12"></i>
+                        </div>
+                        <div class="text-xl font-bold mb-1">Location Timeout</div>
+                        <div class="text-sm">Getting your location took too long. Please try again.</div>
+                    `);
+                } else {
+                    showMessage('error', `
+                        <div class="flex items-center justify-center gap-3 mb-2">
+                            <i data-lucide="x-circle" class="w-12 h-12"></i>
+                        </div>
+                        <div class="text-xl font-bold mb-1">Error</div>
+                        <div class="text-sm">${error.message || 'Failed to check in. Please try again.'}</div>
+                    `);
+                }
+                
+                setButtonState(false, false);
+            }
+        }
+        
+        // ============================================
+        // Page Initialization
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            const busId = getBusIdFromUrl();
+            if (!busId) {
+                showError('No bus ID provided. Please scan a valid QR code.');
+                return;
+            }
+            getDeviceToken();
+            showCheckinPage(busId);
+        });
+    </script>
+</body>
+</html>

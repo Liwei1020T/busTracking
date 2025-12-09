@@ -1,25 +1,25 @@
 @echo off
 REM ============================================
-REM 固定 URL 启动脚本
+REM Fixed URL Startup Script
 REM ============================================
 REM 
-REM 首次使用请按以下步骤操作：
+REM First-time setup instructions:
 REM 
-REM 1. 打开 PowerShell，运行：
+REM 1. Open PowerShell and run:
 REM    cloudflared tunnel login
-REM    (会打开浏览器，登录 Cloudflare 账号)
+REM    (This will open a browser to login to your Cloudflare account)
 REM
-REM 2. 创建隧道：
+REM 2. Create a tunnel:
 REM    cloudflared tunnel create bus-tracking
-REM    (记下显示的 Tunnel ID)
+REM    (Note the Tunnel ID that is displayed)
 REM
-REM 3. 如果你有域名，配置 DNS：
-REM    cloudflared tunnel route dns bus-tracking bus.你的域名.com
+REM 3. If you have a domain, configure DNS:
+REM    cloudflared tunnel route dns bus-tracking bus.your-domain.com
 REM
-REM 4. 创建配置文件 C:\Users\你的用户名\.cloudflared\config.yml
-REM    内容见 cloudflared-config-example.yml
+REM 4. Create config file at C:\Users\YourUsername\.cloudflared\config.yml
+REM    See cloudflared-config-example.yml for contents
 REM
-REM 5. 之后每次只需运行此脚本即可
+REM 5. After setup, just run this script each time
 REM ============================================
 
 echo.
@@ -37,8 +37,8 @@ timeout /t 3 /nobreak > nul
 
 echo [2] Starting Cloudflare Tunnel...
 echo.
-echo Your fixed URL: https://bus.你的域名.com
-echo Admin: https://bus.你的域名.com/static/admin.html
+echo Your fixed URL: https://bus.your-domain.com
+echo Admin: https://bus.your-domain.com/static/admin.html
 echo.
 
 cloudflared tunnel run bus-tracking
